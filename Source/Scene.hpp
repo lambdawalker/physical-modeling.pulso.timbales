@@ -10,9 +10,10 @@
 namespace chispa {
 namespace art=pulso::art::timbales;
 using pm::ui::Rect;
-constexpr Rect viewport{218,110,604,240};
-constexpr Rect views[]={{224,80,55,25},{286,80,78,25},{371,80,107,25},
-                        {623,80,37,25},{667,80,37,25},{711,80,105,25}};
+constexpr Rect viewport{28,158,604,240};
+constexpr int stageX=viewport.cx(),stageY=viewport.cy()-13;
+constexpr Rect views[]={{28,89,55,30},{90,89,78,30},{176,89,107,30},
+                        {431,89,37,30},{475,89,37,30},{519,89,113,30}};
 
 // Per-editor software depth buffer. Pixel centers and hit tests use the
 // same projection. Static scenes survive repaints for parameter changes.
@@ -72,7 +73,7 @@ public:
     }
     int pick(int x,int y,bool threeD) const {
         if (threeD && !viewport.contains(x,y)) return -1;
-        return pm::ui::pick(mesh,float(x-viewport.cx()),float((threeD?viewport.cy():217)-y));
+        return pm::ui::pick(mesh,float(x-viewport.cx()),float((threeD?viewport.cy():stageY)-y));
     }
 #ifdef CHISPA_PORTABLE_UI
     // Composite the same depth-tested geometry into the portable pixel buffer.
@@ -80,7 +81,7 @@ public:
     template<class Surface>
     void paint(Surface& surface,bool threeD) {
         const int x0=surface.pixel(viewport.x);
-        const int y0=surface.pixel((threeD?viewport.cy():217)-viewport.h/2);
+        const int y0=surface.pixel((threeD?viewport.cy():stageY)-viewport.h/2);
         const int w=surface.pixel(viewport.w), h=surface.pixel(viewport.h);
         if (w<1 || h<1) return;
         const int aa=threeD && w<=906 ? 2 : 1;

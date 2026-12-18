@@ -22,7 +22,9 @@ constexpr int action(int note) {
 enum ParameterId {
     LowTune, LowDecay, LowLevel, LowPan, HighTune, HighDecay, HighLevel, HighPan,
     Hardness, Position, Scatter, Pressure, Shell, Room, Master, Body, count,
-    LowHit = count, HighHit, total
+    LowHit = count, HighHit,
+    // Append hidden CC assignments after both original output meters.
+    mapStart, total=mapStart+Body
 };
 // Stored IDs follow release order, independent of button order.
 enum Pair { Large, Mini, Compact, Standard, Deep };
@@ -62,7 +64,14 @@ constexpr Spec specs[] = {
     {"Hembra hit", "hembra_hit", "", 0, 16777215, 0},
     {"Macho hit", "macho_hit", "", 0, 16777215, 0}
 };
-static_assert(std::size(specs) == total);
+static_assert(std::size(specs) == mapStart);
+using Routes=std::array<int,Body>; // 0 = factory, 1..120 = user CC + 1
+inline int controller(const Routes& routes,int i){
+    if(routes[i])return routes[i]-1;
+    int cc=i==Pressure?1:i==Position?20:-1;
+    if(cc>=0)for(int code:routes)if(code==cc+1)return -1;
+    return cc;
+}
 using Patch = std::array<float, count>;
 constexpr Patch defaults = [] {
     Patch p{};
@@ -70,6 +79,7 @@ constexpr Patch defaults = [] {
     return p;
 }();
 inline float clean(int i, float v) {
+    if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s = specs[i];
     v=std::isfinite(v) ? std::clamp(v,s.lo,s.hi) : s.initial;
     return i==Body ? std::round(v) : v;

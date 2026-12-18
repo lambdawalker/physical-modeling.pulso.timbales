@@ -10,16 +10,18 @@ using namespace chispa;
 int main(int argc,char** argv) {
     Portable output;
     Panel panel;
-    for (Canvas view : {Canvas{780,540}, Canvas{1040,720}, Canvas{1451,861}, Canvas{2080,1440}}) {
+    for (Canvas view : {Canvas{840,600}, Canvas{1120,800}, Canvas{1451,861}, Canvas{2240,1600}}) {
         Draw(output,panel,view);
         auto& image=output.screen;
+        auto& shortcut=output.font(pm::ui::sizes[pm::ui::mono],pm::ui::mono);
+        assert(shortcut.width("I")==shortcut.width("W"));
         assert(image.w==output.pixel(Canvas::width) && image.h==output.pixel(Canvas::height));
         assert(image.w<=view.w && image.h<=view.h);
-        assert(panel.surface(396,182)==Center && panel.surface(636,196)==8+Center);
+        assert(panel.surface(206,230)==Center && panel.surface(446,244)==8+Center);
         const auto pixel=[&](int x,int y) {return image[output.pixel(y)][output.pixel(x)]&0xffffffu;};
-        assert(pixel(396,182)!=pixel(220,182));
-        assert(pixel(636,196)!=pixel(220,182));
-        auto& label=output.fonts.at({14,false});
+        assert(pixel(206,230)!=pixel(30,230));
+        assert(pixel(446,244)!=pixel(30,230));
+        auto& label=output.font(14,pm::ui::regular);
         for (unsigned i=0;i<std::size(label.extra);++i) {
             std::string_view text=label.extra[i];
             const auto& glyph=label.next(text);
@@ -27,17 +29,33 @@ int main(int argc,char** argv) {
             assert(&glyph==&label.glyphs[95+i]);
             assert(stbtt_FindGlyphIndex(&label.info,label.codes[i])>0);
         }
-        if (argc==2 && view.w==1040) {
+        if (argc==2 && view.w==1120) {
             std::ofstream file(argv[1],std::ios::binary);
             file<<"P6\n"<<image.w<<" "<<image.h<<"\n255\n";
             for (auto rgb:image.data) for (int shift:{16,8,0}) file.put(char(rgb>>shift));
             assert(file.good());
         }
     }
+    // The negative octave has the longest note labels. Require visible
+    // ink for both the pitch and the octave on all five black keys.
+    panel.shift=0;
+    for (Canvas view : {Canvas{840,600},Canvas{1120,800},Canvas{2240,1600}}) {
+        Draw(output,panel,view);
+        for (int note : {1,3,6,8,10}) {
+            auto r=panel.keyboard().keys[note].rect;
+            for (int y : {r.y+3,r.y+15}) {
+                bool ink=false;
+                for(int v=output.pixel(y);v<output.pixel(y+11);++v)
+                    for(int u=output.pixel(r.x+2);u<output.pixel(r.x+r.w-2);++u)
+                        ink|=(output.screen[v][u]&255u)>75;
+                assert(ink);
+            }
+        }
+    }
     auto edit=[](int,float){};
     panel.down(views[0].cx(),views[0].cy(),false,edit);
     assert(!panel.pose.threeD);
-    Draw(output,panel,{1040,720},true);
-    assert(panel.surface(396,182)>=0);
+    Draw(output,panel,{1120,800},true);
+    assert(panel.surface(206,230)>=0);
     std::puts("Portable editor, glyphs, picking, resize and 2D fallback passed");
 }

@@ -4,11 +4,12 @@
 #include "Controls.hpp"
 #include <chrono>
 #include <cctype>
+#include <pm/ui/piano.hpp>
 
 namespace chispa {
-using Canvas=pm::ui::Canvas<1040,720>;
+using Canvas=pm::ui::Canvas<1120,800>;
 
-using pm::ui::Track;
+using pm::ui::Dial;
 using Clock=std::chrono::steady_clock;
 
 
@@ -21,23 +22,22 @@ constexpr Patch presets[] = {
     {162,.63,100,-40,244,.49,100,40,77,48,37,0,110,22,-3,Large}
 };
 constexpr const char* presetNames[]={"Mini", "Compact", "Standard", "Large", "Deep", "Salsa"};
-constexpr Rect panic{874,18,146,36}, keyboard{20,645,1000,59};
-constexpr Rect kit(int i) { return {332+88*i,18,83,36}; }
-constexpr Rect control(int i) {
-    return i<8 ? Rect{36+(i/4)*814,144+(i%4)*61,154,51} :
-                 Rect{21+143*(i-8),415,140,111};
+constexpr const char* codes[]={"MINI","COMP","STD","LRG","DEEP","SALSA"};
+constexpr int presetOrder[]={1,4,3,0,5,2};
+constexpr Rect panic{954,14,150,38};
+constexpr Rect kit(int i){return {34+(i%3)*356,168+int(i/3)*94,340,80};}
+constexpr pm::ui::Slots strip{{444,10,430,46},2,2};
+constexpr Rect pad(int n){return {120+n%8*123,525+n/8*52,117,45};}
+constexpr Dial control(int i){
+    int row=i/4;
+    int x=i<8?767+93*(i%4):716+110*(i%4);
+    int y=77+row*108;
+    return {{x-22,y+39,44,44},{x-44,y+83,88,21},{x-31,y+19,62,19}};
 }
-constexpr Rect pad(int n) { return {127+n%8*112,544+n/8*44,107,38}; }
-constexpr int stageX=520, stageY=217;
-constexpr bool black(int note) {
-    constexpr int mask=0b010101001010;
-    return (mask>>(note%12))&1;
-}
-constexpr int keyWidth=42;
-constexpr Rect pianoKey(int note, int shift) {
-    int left=keyboard.x+shift;
-    for (int j=0; j<note; ++j) if (!black(j)) left+=keyWidth;
-    return black(note) ? Rect{left-12,keyboard.y,24,33} : Rect{left,keyboard.y,keyWidth-1,keyboard.h};
+constexpr Rect variationSwitch=pm::ui::toggleAt((control(Position).knob.cx()+control(Scatter).knob.cx())/2,
+                                               control(Scatter).knob.cy());
+inline pm::ui::Scale units(int i){
+    return {specs[i].unit,(i==LowDecay||i==HighDecay)?2:i==Master?1:0};
 }
 struct Flash {
     unsigned data=0;
@@ -49,10 +49,10 @@ struct Flash {
         return data ? std::max(0.,1-std::chrono::duration<double>(now-start).count()/duration) : 0;
     }
 };
-class Panel {
+class Panel:public pm::ui::PairPiano {
     bool held[128]{};
-    int initialY=0, initialX=0, initialShift=0, pianoNote=-1;
-    double initialValue=0;
+    int initialY=0, initialX=0;
+    pm::ui::Turn turn;
     int pressed=-1;
     float startYaw=0,startPitch=0;
     bool rotating=false;
@@ -60,10 +60,27 @@ class Panel {
 public:
     Scene scene;
     Patch values=defaults;
+    Routes routes{};
+    pm::ui::Entry input;
+    int preset=3;
+    float recall=defaults[Scatter];
+    bool picking=false;
+    float get(int i)const{return i>=mapStart?float(routes[i-mapStart]):values[i];}
+    template<class Write>void type(unsigned key,Write write){
+        input.key(key,[&](int i,float v){write(i,clean(i,v));},[&](int i,int cc){
+            if(cc>=0)for(int j=0;j<Body;++j)if(j!=i&&routes[j]==cc+1)write(mapStart+j,0);
+            write(mapStart+i,cc+1);
+        });
+        dirty=true;
+    }
+    template<class Write>void load(int id,Write write){
+        for(int i=0;i<count;++i)write(i,presets[id][i]);
+        preset=id;recall=presets[id][Scatter];
+    }
     art::Pose pose;
     Flash flashes[2];
-    int drag=-1, shift=-16*keyWidth, hover=-1;
-    bool dirty=true, scrolling=false;
+    int drag=-1, hover=-1;
+    bool dirty=true;
     bool movingCamera() const { return rotating; }
     void updatePose() {
         const auto& body=pairs[int(values[Body])];
@@ -95,7 +112,8 @@ public:
         return moved;
     }
     bool wheel(int x,int y,double steps) {
-        if (keyboard.contains(x,y)) scroll(shift+int(keyWidth*steps));
+        if(picking)return false;
+        if (pm::ui::Piano::frame.contains(x,y)) {shift=keyboard().wheel(steps);dirty=true;}
         else if (pose.threeD && viewport.contains(x,y)) {
             pose.zoom=std::clamp(pose.zoom+float(.095*steps),.6f,1.8f);
             rebuild();
@@ -105,14 +123,25 @@ public:
     void feedback(unsigned i,float v) {
         if (i>=total) return;
         v=clean(i,v);
-        if (i<count) {
+        if(i>=mapStart){
+            if(routes[i-mapStart]==int(v))return;
+            routes[i-mapStart]=int(v);
+        }else if (i<count) {
             if (values[i]==v) return;
             values[i]=v;
-            if (i==Body) updatePose();
+            if(i==Body){
+                updatePose();
+                for(int k=0;k<5;++k)if(presets[k][Body]==v)preset=k;
+            }
+            // Salsa and Large share a shell pair. Recognize the complete patch
+            // on host recall, then retain its name through individual edits.
+            if(values==presets[5])preset=5;
+            else if(values==presets[3])preset=3;
         } else {
             Flash& f=flashes[i-count];
             if (f.data==unsigned(v)) return;
             f={unsigned(v),Clock::now()};
+            if(v){selected=int(i)-count;stroke[selected]=f.stroke();}
         }
         dirty=true;
     }
@@ -127,28 +156,13 @@ public:
         return -1;
     }
     void blur() {
+        input.cancel();
         for (bool& k: held) k=false;
-        drag=pianoNote=pressed=-1; rotating=scrolling=false; dirty=true;
+        cancelPiano();drag=pressed=-1; rotating=false; dirty=true;
     }
     int surface(int x,int y) const {
         for (int i=0; i<16; ++i) if (pad(i).contains(x,y)) return i;
         return scene.pick(x,y,pose.threeD);
-    }
-    int noteAt(int x,int y) const {
-        if (!keyboard.contains(x,y)) return -1;
-        for (bool dark : {true,false}) {
-            int left=keyboard.x+shift;
-            for (int n=0; n<128; ++n) {
-                if (black(n)==dark && (dark ? Rect{left-12,keyboard.y,24,33}
-                        : Rect{left,keyboard.y,keyWidth,keyboard.h}).contains(x,y)) return n;
-                if (!black(n)) left+=keyWidth;
-            }
-        }
-        return -1;
-    }
-    void scroll(int s) {
-        shift=std::clamp(s,keyboard.w-75*keyWidth,0);
-        dirty=true;
     }
     template<class Write>
     void move(int x,int y, Write write) {
@@ -161,25 +175,31 @@ public:
             }
         } else if (drag>=0) {
             auto s=specs[drag];
-            auto r=control(drag);
-            double v=drag<8 ? Track{r.x,r.x+r.w-1}.fraction(x) :
-                std::clamp(initialValue+(initialY-y)*.006,0.,1.);
-            write(drag,float(s.lo+(s.hi-s.lo)*v));
-        } else if (pianoNote>=0) {
-            if (scrolling || std::abs(x-initialX)>4) {
-                scrolling=true;
-                scroll(initialShift+x-initialX);
-            }
+            write(drag,turn.value(y,s.lo,s.hi));
+        } else if (movePiano(x)) {
+            dirty=true;
         } else {
             int n=surface(x,y);
-            if (keyboard.contains(x,y)) n=action(noteAt(x,y));
+            if (pm::ui::Piano::area.contains(x,y)) n=action(noteAt(x,y));
             if (n!=hover) { hover=n; dirty=true; }
         }
     }
     template<class Write>
     int down(int x,int y,bool right, Write write) {
         dirty=true;
-        if (panic.contains(x,y)) return stop;
+        input.cancel();
+        if(picking){
+            picking=false;
+            for(int k=0;k<6;++k)if(kit(k).contains(x,y))load(presetOrder[k],write);
+            return -1;
+        }
+        if(panic.contains(x,y))return stop;
+        if(pm::ui::profileName.contains(x,y)){picking=true;return -1;}
+        if(pm::ui::profile.contains(x,y)){
+            int n=int(std::find(presetOrder,presetOrder+6,preset)-presetOrder);
+            load(presetOrder[(n+(x<pm::ui::profileName.x?5:1))%6],write);return -1;
+        }
+        for(int j=0;j<2;++j)if(strip.cell(j).contains(x,y)){select(j,first);return -1;}
         for (int i=0;i<int(std::size(views));++i) {
             if (i && !pose.threeD) break;
             if (!views[i].contains(x,y)) continue;
@@ -203,33 +223,35 @@ public:
             if (right && pressed>=0) pressed=pressed/strokes*strokes+Muted;
             return -1;
         }
-        for (int i=0; i<int(std::size(presets)); ++i) if (kit(i).contains(x,y)) {
-            for (int j=0; j<count; ++j) write(j,presets[i][j]);
+        if(variationSwitch.contains(x,y)){
+            if(values[Scatter]>0){recall=values[Scatter];write(Scatter,0);}
+            else write(Scatter,recall);
             return -1;
         }
-        for (int i=0; i<Body; ++i) if (control(i).contains(x,y)) {
-            if (right) { write(i,defaults[i]); return -1; }
+        for(int i=0;i<Body;++i){
+            auto r=control(i);
+            if(!r.contains(x,y))continue;
+            if(i<8)selected=i/4;
+            if(r.start(input,i,x,y,units(i)))return -1;
+            if(right){write(i,defaults[i]);return -1;}
             drag=i;
-            initialY=y;
-            initialValue=(values[i]-specs[i].lo)/(specs[i].hi-specs[i].lo);
-            move(x,y,write);
+            turn={y,values[i]};
             return -1;
         }
-        pianoNote=noteAt(x,y);
-        if (pianoNote>=0) {
-            initialShift=shift; initialX=x; scrolling=false;
+        if(stepStroke(x,y))return -1;
+        if(beginPiano(x,y)){
             return -1;
         }
-        int n=surface(x,y);
+        int n=pm::ui::Piano::fire.contains(x,y)?padIndex():surface(x,y);
         if (n<0) return -1;
         if (right && !pad(n).contains(x,y)) n=(n/strokes)*strokes+Muted;
         return first+n;
     }
     int up(int x,int y) {
-        int note=(!scrolling && pianoNote==noteAt(x,y)) ? pianoNote : -1;
+        int note=endPiano(x,y);
         if (rotating && pressed>=0 && std::abs(x-initialX)+std::abs(y-initialY)<=4)
             note=first+pressed;
-        drag=pianoNote=pressed=-1; rotating=scrolling=false; dirty=true;
+        drag=pressed=-1; rotating=false; dirty=true;
         return note==stop || action(note)>=0 ? note : -1;
     }
 };

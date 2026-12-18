@@ -6,6 +6,14 @@ Chispa is a physically modeled pair of timbales for Linux, Windows and macOS. Th
 
 ![Chispa showing the Large pair, sound controls, strike pads and piano](Screenshots/Chispa.png)
 
+## Editing controls
+
+Click the name in the top bar to load a complete pair or step through the presets with the arrows. Both numbered slots show the pair’s abbreviation. Click a slot to bring that drum’s notes into view. The piano shows note names and octaves alongside the typing shortcuts. MIDI note 60 is C4. Use the articulation arrows to choose a stroke and click its name to hear it. The piano and its scroll bar cover all 128 MIDI notes. The **!** key stops both drums.
+
+Drag a knob up or down. Click its number once to type in the displayed unit. Press **Enter** to apply or **Esc** to cancel. A dim **CC --** is unassigned. Click any CC badge, type a controller number from 0 to 119 and press **Enter**. Press **Delete** while editing a badge to clear its override and restore any available factory mapping. The VST3 receives MIDI CCs from the host. The standalone accepts mouse and computer keyboard input.
+
+The teal knob varies strike position on each hit. A depth of 25% allows a change of up to a quarter of the full range in either direction. On a 0–100 scale, 60 can become 35–85 and 95 can become 70–100. At 0% the value stays fixed. At 100% the whole range is available. Click the vertical switch to bypass variation or restore its last depth. Up is on and down is off. Existing projects keep their parameter values. Nonzero variation may sound wider than in earlier versions.
+
 ## Play
 
 Open **Chispa** in your DAW for MIDI and automation. For a quick audition with the mouse or computer keyboard, start the standalone app. See [downloads and installation](#downloads-and-installation) for your platform.
@@ -29,10 +37,10 @@ Start with **Q** or MIDI **36**. Listen to the free ring. Tap **T** on the shell
 
 Drag in the [3D view](Screenshots/Orbit.png) to orbit and tilt. Use the mouse wheel or the − and + buttons to zoom. Reset view restores the camera. **Sticks** and **Vibration** independently toggle the [strike animation](Screenshots/Strike.png). **3D** switches to the lower-cost flat view. Camera and animation settings are local to the window. They never change sound or panning.
 
-Click the drawn head, lip, hoop face or shell. Right-click the drum for a muted strike. Drag the piano horizontally to scroll, or click a marked key. Drag sliders horizontally and knobs vertically. Right-click an individual control to restore its factory value. The header buttons recall complete settings. Edits are saved as parameters by the host. Standalone starts on Large each launch.
+Click the drawn head, lip, hoop face or shell. Right-click the drum for a muted strike. Drag the piano horizontally to scroll, or click a marked key. Right-click an individual control to restore its factory value. Edits are saved as parameters by the host. Standalone starts on Large each launch.
 
 - All MIDI channels share the pair. Velocity sets energy and contact hardness. Notes 65 and 66 also play the high and low open strokes. Middle C (60) plays the low open stroke.
-- CC1 adds live pressure to both heads. The higher of CC1 and the Pressure knob wins. Release both to let any remaining vibration ring. CC20 sets the next open stroke's position until the Position control moves. CC121 clears these overrides.
+- With factory mappings, CC1 adds live pressure to both heads. The higher of CC1 and the Pressure knob wins. Release both to let any remaining vibration ring. CC20 sets the next open stroke's position until the Position control moves. CC121 clears these overrides.
 - These are one-shots. Note-off, zero-velocity note-on, sustain and transport changes leave the tails alone. CC120 and CC123 stop both drums and clear the room. A host reset or sample-rate change starts a fresh engine.
 - **Chispa Multi** has three stereo buses in order, Hembra dry, Macho dry and Room wet. Enable all three returns in the host. A host that only plays the first bus will only hear the hembra. The regular stereo build mixes all three.
 

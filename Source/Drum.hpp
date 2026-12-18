@@ -2,6 +2,7 @@
 #pragma once
 #include "Controls.hpp"
 #include <pm/dsp/resonators.hpp>
+#include <pm/dsp/variation.hpp>
 
 namespace chispa {
 namespace model {
@@ -136,9 +137,11 @@ public:
         if (stroke!=Cascara && stroke!=Rim) muted=stroke==Muted;
         auto s = strikes[stroke];
         seed = seed*1664525u+1013904223u;
-        const double offset = scatter*(seed/2147483648.-1.);
-        double r = stroke==Open ? .04+.84*position : s.radius;
-        r = std::clamp(r+offset*(stroke==Cascara || stroke==Rim ? .018 : .085),0.,.99);
+        const double draw=seed/2147483648.-1.;
+        const double offset=scatter*draw;
+        const double r=stroke==Open
+            ? .04+.84*pm::dsp::varied(position,0,1,scatter*100,draw)
+            : pm::dsp::varied(s.radius,0,.99,scatter*100,draw);
         const double impulse = v*(.36+.64*v);
         const double hard = .12+.66*hardness+.22*v;
         const double steel = s.side+s.hoop;

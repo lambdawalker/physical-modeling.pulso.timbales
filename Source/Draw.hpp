@@ -10,6 +10,7 @@
 #include <numbers>
 
 namespace chispa {
+namespace theme=pm::ui::theme;
 class Draw {
 #ifdef CHISPA_PORTABLE_UI
     Portable& c;
@@ -19,8 +20,8 @@ class Draw {
     Panel& panel;
     Clock::time_point now=Clock::now();
     static constexpr double pi=std::numbers::pi;
-    static constexpr unsigned bg=0x101b20, well=0x19282e, edge=0x32444b, ink=0xf6efdf,
-        muted=0xa2b7bc, mint=0x68dec4, amber=0xffb46a, accents[]={amber,mint};
+    static constexpr unsigned bg=theme::backgroundColor, well=theme::well, edge=theme::edge, ink=theme::paper,
+        muted=theme::muted, mint=theme::teal, amber=theme::amber, accents[]={amber,mint};
 #ifdef CHISPA_PORTABLE_UI
     void text(double x,double y,const char* s,int size,unsigned rgb,int align=0,bool bold=false,double alpha=1) {
         c.label(x,y,s,size,rgb,align,bold,alpha);
@@ -170,8 +171,51 @@ class Draw {
         cairo_restore(c);
     }
 #endif
+    struct Brush final : theme::Brush {
+        Draw& owner;
+        explicit Brush(Draw& d):owner(d){}
+        void fill(Rect r,unsigned rgb,int radius)override{
+            if(r.w>0&&r.h>0)owner.box(r,rgb,std::min(radius,std::min(r.w,r.h)/2));
+        }
+        void line(int x,int y,int u,int v,unsigned color,double w)override{owner.line(x,y,u,v,color,w);}
+        void arc(int x,int y,int r,double a,double b,unsigned rgb,double w)override{
+#ifdef CHISPA_PORTABLE_UI
+            owner.c.arc(x,y,r,a,b,rgb,w);
+#else
+            auto c=owner.c;
+            owner.color(rgb);cairo_set_line_width(c,w);
+            cairo_new_sub_path(c);cairo_arc(c,x,y,r,a,b);cairo_stroke(c);
+#endif
+        }
+#ifdef CHISPA_PORTABLE_UI
+        int measure(const char* s,pm::ui::Type t)override{
+            auto& c=owner.c;
+            return int(std::lround(c.font(pm::ui::sizes[t],t).width(s)/c.density));
+        }
+        void text(int x,int y,const char* s,unsigned color,pm::ui::Type t)override{
+            owner.c.drawText(x,y,s,color,owner.c.font(pm::ui::sizes[t],t));
+        }
+#else
+        void font(pm::ui::Type t){
+            cairo_select_font_face(owner.c,t==pm::ui::mono?"DejaVu Sans Mono":"DejaVu Sans",CAIRO_FONT_SLANT_NORMAL,
+                                   t==pm::ui::regular?CAIRO_FONT_WEIGHT_NORMAL:CAIRO_FONT_WEIGHT_BOLD);
+            cairo_set_font_size(owner.c,pm::ui::sizes[t]);
+        }
+        int measure(const char* s,pm::ui::Type t)override{
+            font(t);
+            cairo_text_extents_t extents{};
+            cairo_text_extents(owner.c,s,&extents);
+            return int(std::lround(extents.x_advance));
+        }
+        void text(int x,int y,const char* s,unsigned color,pm::ui::Type t)override{
+            font(t);owner.color(color);cairo_move_to(owner.c,x,y);cairo_show_text(owner.c,s);
+        }
+#endif
+    } g{*this};
+
     void stage() {
-        for (int i=-13;i<=13;++i) for (int j=-5;j<=5;++j)
+        g.frame({16,74,628,436},well,12);
+        for(int i=-13;i<=13;++i)for(int j=-5;j<=5;++j)
             disc(stageX+21*i,stageY+21*j,1,edge,.6);
         const auto& pose=panel.pose;
         const char* names[]={"3D","Sticks","Vibration","−","+","Reset view"};
@@ -179,8 +223,7 @@ class Draw {
             if (i && !pose.threeD) break;
             auto r=views[i];
             bool on=i==0?pose.threeD:i==1?pose.sticks:i==2 && pose.vibrate;
-            box(r,on?0x23413f:well,5);
-            text(r.cx(),r.cy()+5,names[i],13,on?mint:muted,1,true);
+            g.button(r,names[i],on);
         }
         if (pose.threeD) {
             panel.animate(now);
@@ -190,11 +233,11 @@ class Draw {
             panel.scene.paint(c);
 #endif
         } else {
-            box({511,181,18,144},0x657278,3);
-            box({514,182,4,141},0xc7d1cd,2);
-            box({500,210,40,20},0x43555c,3);
-            box({506,269,28,13},0x28363d,2);
-            line(507,271,533,271,0xadc4c4,2);
+            box({stageX-9,stageY-36,18,144},0x657278,3);
+            box({stageX-6,stageY-35,4,141},0xc7d1cd,2);
+            box({stageX-20,stageY-7,40,20},0x43555c,3);
+            box({stageX-14,stageY+52,28,13},0x28363d,2);
+            line(stageX-13,stageY+54,stageX+13,stageY+54,0xadc4c4,2);
 #ifdef CHISPA_PORTABLE_UI
             panel.scene.paint(c,false);
 #endif
@@ -207,104 +250,80 @@ class Draw {
         if (n>=0) {
             char msg[96];
             snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
-            text(520,364,msg,15,accents[n/8],1,true,a>0 ? std::min(1.,a*4) : 1.);
-        } else text(520,364,"Play the head, hoop or shell",15,ink,1,true);
-        text(520,385,pose.threeD ? "Drag to rotate    ·    Wheel to zoom    ·    Right-click to mute"
+            text(stageX,449,msg,15,accents[n/8],1,true,a>0 ? std::min(1.,a*4) : 1.);
+        } else text(stageX,449,"Play the head, hoop or shell",15,ink,1,true);
+        text(stageX,482,pose.threeD ? "Drag to rotate    ·    Wheel to zoom    ·    Right-click to mute"
             : "Right-click a drum to mute    ·    Drag piano to scroll",13,muted,1);
     }
-    void controls() {
-        constexpr const char* names[]={"Tuning","Decay","Level","Pan","Stick hardness","Open position",
-                                       "Scatter","Pressure","Shell pickup","Room send","Output"};
-        for (int d=0; d<2; ++d) {
-            int x=20+d*814;
-            box({x,87,186,307},well,9);
-            text(x+16,121,parts[d],20,accents[d],0,true);
-            char size[24];
-            snprintf(size,sizeof size,"%g″",pairs[int(panel.values[Body])].diameter[d]);
-            text(x+170,120,size,15,muted,2);
-            line(x+16,134,x+170,134,edge);
+    void controls(){
+        static constexpr const char* names[]={"Tuning","Decay","Level","Pan","Hardness",
+            "Position","Variation","Pressure","Shell pickup","Room send","Output"};
+        g.frame({660,74,444,436},theme::surface,11);
+        for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
+        for(int d=0;d<2;++d){
+            int y=119+d*108;
+            text(674,y,d?"02":"01",13,d==panel.selected?mint:muted,0,true);
+            text(674,y+18,d?"MACH":"HEM",12,d==panel.selected?mint:muted,0,true);
         }
-        box({20,410,1000,119},well,9);
-        for (int i=0; i<Body; ++i) {
-            Rect r=control(i);
+        for(int i=0;i<Body;++i){
+            auto dial=control(i);
             auto s=specs[i];
-            double v=panel.values[i], u=(v-s.lo)/(s.hi-s.lo);
-            char label[40];
-            snprintf(label,sizeof label,i==LowDecay || i==HighDecay ? "%.2f %s" :
-                i==Master ? "%.1f %s" : "%.0f %s",v,s.unit);
-            if (i<8) {
-                if (i%4==3) {
-                    if (std::abs(v)<.5) snprintf(label,sizeof label,"C");
-                    else snprintf(label,sizeof label,"%c %.0f",v<0?'L':'R',std::abs(v));
-                }
-                text(r.x,r.y+17,names[i%4],14,ink);
-                text(r.x+r.w,r.y+17,label,14,accents[i/4],2,true);
-                int y=r.y+36,x=Track{r.x,r.x+r.w-1}.pixel(u);
-                line(r.x,y,r.x+r.w-1,y,bg,6);
-                line(i%4==3?r.cx():r.x,y,x,y,accents[i/4],4);
-                disc(x,y,6,ink);
-            } else {
-                int x=r.cx(), y=469;
-                unsigned accent=i<=Scatter?amber:mint;
-                if (i==Pressure || i==Master) line(r.x,427,r.x,512,edge);
-                text(x,435,names[i-4],14,ink,1,true);
-                double start=.76*pi, end=start+1.48*pi*u;
-#ifdef CHISPA_PORTABLE_UI
-                c.arc(x,y,25,start,2.24*pi,bg,4);
-                if (end>start) c.arc(x,y,25,start,end,accent,4);
-                disc(x,y+2,20,0x0b1519);
-                disc(x,y,19,0x354950);
-#else
-                color(bg); cairo_new_sub_path(c); cairo_set_line_width(c,4);
-                cairo_arc(c,x,y,25,start,2.24*pi); cairo_stroke(c);
-                color(accent); cairo_arc(c,x,y,25,start,end); cairo_stroke(c);
-                disc(x,y+2,20,0x0b1519);
-                gradient(x,y-19,x,y+19,{0x536970,0x26383e});
-                ellipse(x,y,19,19); cairo_fill(c);
-#endif
-                line(x+8*std::cos(end),y+8*std::sin(end),x+17*std::cos(end),y+17*std::sin(end),ink,3);
-                text(x,516,label,14,accent,1,true);
-            }
+            text(dial.knob.cx(),dial.cc.y-5,names[i<8?i%4:i-4],12,ink,1,true);
+            dial.paint(g,panel.input,i,panel.values[i],s.lo,s.hi,units(i),controller(panel.routes,i),
+                       i==Scatter?mint:amber);
         }
+        pm::ui::paintSwitch(g,variationSwitch,panel.values[Scatter]>0);
+        const int x=1045;
+        bool cc=panel.input.active()&&panel.input.kind==pm::ui::Entry::Controller;
+        text(x,427,cc?"CC 0 - 119":"VALUE",12,amber,1,true);
+        text(x,446,cc?"Del to reset":"VARIATION",12,mint,1,true);
+        text(x,471,panel.input.active()?"Enter to set":"Drag to turn",12,theme::sand,1);
+        text(x,489,panel.input.active()?"Esc to cancel":"Click to type",12,theme::sand,1);
     }
-    void triggers() {
-        for (int n=0; n<16; ++n) {
-            Rect r=pad(n);
+    void triggers(){
+        for(int n=0;n<16;++n){
+            auto r=pad(n);
             auto f=panel.flashes[n/8];
             unsigned accent=accents[n/8];
-            if (n%8==0) text(21,r.cy()+5,parts[n/8],15,accent,0,true);
-            bool lit=f.intensity(now)>0 && f.stroke()==n%8;
-            box(r,lit?accent:panel.hover==n?edge:well,5);
-            box({r.x+7,r.y+7,23,24},bg,4);
+            if(n%8==0)text(24,r.cy()+5,parts[n/8],14,accent,0,true);
+            bool lit=f.intensity(now)>0&&f.stroke()==n%8;
+            g.frame(r,lit?accent:panel.hover==n?theme::raised:theme::surface,6,panel.hover==n?accent:edge);
+            box({r.x+7,r.cy()-12,23,24},well,4);
             char key[2]={char(std::toupper(keys[n])),0};
             text(r.x+18,r.cy()+5,key,13,accent,1,true);
-            text(r.x+36,r.cy()+5,strokeNames[n%8],14,lit?bg:ink);
+            text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
         }
-#ifndef CHISPA_PORTABLE_UI
-        cairo_save(c);
-        cairo_rectangle(c,keyboard.x,keyboard.y,keyboard.w,keyboard.h); cairo_clip(c);
-#endif
-        for (bool dark:{false,true}) for (int n=0; n<128; ++n) if (black(n)==dark) {
-            auto r=pianoKey(n,panel.shift);
-            if (r.x+r.w<keyboard.x || r.x>=keyboard.x+keyboard.w) continue;
+        int current=panel.padIndex();
+        panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])));
+        panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
+            constexpr const char* symbols[]={"O","C","E","RS","Ca","R","M","X"};
             int k=action(n);
-            bool lit=k>=0 && panel.flashes[k/8].intensity(now)>0 && panel.flashes[k/8].stroke()==k%8;
-            unsigned rgb=k>=0 ? accents[k/8] : 0x63757a;
-            box(r,dark?0x0c161c:k>=0?ink:0x8e9c9d,3);
-            if (k>=0 || n==stop) {
-                box({r.x+2,r.y+r.h-6,r.w-4,4},n==stop?0xed826a:rgb,1);
-                if (lit) box(r,rgb,3);
-                char number[8];
-                snprintf(number,sizeof number,"%d",n);
-                text(r.cx(),r.y+r.h-10,number,11,dark && !lit?ink:bg,1,true);
-            }
+            if(n==stop)return {n,'!',"X"};
+            if(k<0)return {n,0,nullptr,false,true};
+            const auto& f=panel.flashes[k/8];
+            char key=n==first+k?char(std::toupper(keys[k])):0;
+            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.stroke()==k%8,k/8==panel.selected};
+        });
+    }
+    void header(bool multi){
+        pm::ui::brand(g,"CHISPA",presetNames[panel.preset]);
+        text(391,38,multi?"MULTI":"PAIR",13,theme::sand,1,true);
+        for(int d=0;d<2;++d)
+            strip.draw(g,d,panel.selected,2,codes[panel.preset],float(panel.flashes[d].intensity(now)),parts[d]);
+        g.button(panic,"Stop   /   Space");
+        if(!panel.picking)return;
+        g.frame({16,74,1088,436},well,12);
+        text(36,120,"TIMBALE PAIRS",14,mint,0,true);
+        text(1082,120,"Click outside to close",13,theme::sand,2);
+        for(int j=0;j<6;++j){
+            auto r=kit(j);int i=presetOrder[j];bool selected=panel.preset==i;
+            g.frame(r,selected?theme::raised:theme::surface,8,selected?mint:edge);
+            text(r.x+18,r.y+31,presetNames[i],16,ink,0,true);
+            char summary[64];
+            snprintf(summary,sizeof summary,"Hembra %.0f Hz   /   Macho %.0f Hz",presets[i][LowTune],presets[i][HighTune]);
+            text(r.x+18,r.y+58,summary,13,theme::sand);
+            text(r.x+r.w-18,r.y+31,codes[i],12,mint,2,true);
         }
-#ifdef CHISPA_PORTABLE_UI
-        box({0,keyboard.y,keyboard.x,keyboard.h},bg);
-        box({keyboard.x+keyboard.w,keyboard.y,Canvas::width-keyboard.x-keyboard.w,keyboard.h},bg);
-#else
-        cairo_restore(c);
-#endif
     }
 public:
 #ifdef CHISPA_PORTABLE_UI
@@ -317,25 +336,8 @@ public:
         cairo_translate(c,view.x(),view.y()); cairo_scale(c,view.scale(),view.scale());
         cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);
 #endif
-        box({0,0,1040,72},well);
-        for (int i=0; i<5; ++i) {
-            double h=7+(i%3)*5;
-            line(24+i*7,36+h,29+i*7,36-h,i<3?amber:mint,4);
-        }
-        text(75,45,"Chispa",29,ink,0,true);
-        text(207,44,multi?"MULTI":"P U L S O",13,muted,0,true);
-        for (int i=0; i<int(std::size(presets)); ++i) {
-            Rect r=kit(i);
-            bool chosen=true;
-            for (int j=0; j<count; ++j) chosen &= std::abs(presets[i][j]-panel.values[j])<.001;
-            box(r,chosen?ink:edge,5);
-            text(r.cx(),r.cy()+5,presetNames[i],13,chosen?bg:ink,1,true);
-        }
-        box(panic,0x493439,5);
-        box({890,31,10,10},0xff9b84,1);
-        text(911,41,"Stop",14,0xffad95,0,true);
-        text(1008,41,"Space",13,ink,2);
-        stage(); controls(); triggers();
+        if(!panel.picking){stage();controls();}
+        triggers();header(multi);
 #ifndef CHISPA_PORTABLE_UI
         cairo_restore(c);
 #endif

@@ -94,7 +94,17 @@ void sound() {
     for (float x:right) assert(!x);
 }
 void editor() {
-    for (Canvas view: {Canvas{780,540},Canvas{1040,720},Canvas{2080,1440},Canvas{1301,949}}) {
+    Engine engine;
+    engine.set(mapStart+Hardness,44);
+    auto controllerEvent=cc(0,43,127);
+    float l[16],r[16],*out[]={l,r};
+    engine.render(out,16,&controllerEvent,1,48000);
+    assert(engine.get(Hardness)==100 && engine.changed[Hardness]);
+    engine.set(mapStart+Hardness,0);
+    controllerEvent=cc(0,43,0);
+    engine.render(out,16,&controllerEvent,1,48000);
+    assert(engine.get(Hardness)==100 && !engine.changed[Hardness]);
+    for (Canvas view: {Canvas{840,600},Canvas{1120,800},Canvas{2240,1600},Canvas{1301,949}}) {
         Panel p;
         auto write=[&](int i,float v){p.feedback(i,v);};
         auto x=[&](int u){return view.localX(view.x()+std::round((u+.5)*view.scale()));};
@@ -105,9 +115,17 @@ void editor() {
             assert(p.letter(keys[n],true)==36+n);
             assert(p.letter(keys[n],true)<0);
             p.letter(keys[n],false);
-            auto k=pianoKey(36+n,p.shift);
+            auto k=p.keyboard().keys[36+n].rect;
             assert(p.noteAt(x(k.cx()),y(k.y+k.h-8))==36+n);
         }
+        auto next=pm::ui::Piano::step(1),play=pm::ui::Piano::fire;
+        assert(p.down(x(next.cx()),y(next.cy()),false,write)<0);
+        assert(p.down(x(play.cx()),y(play.cy()),false,write)==first+Center);
+        auto thumb=p.keyboard().thumb();
+        p.down(x(thumb.cx()),y(thumb.cy()),false,write);
+        assert(p.up(x(1090),y(thumb.cy()))<0&&p.shift==p.keyboard().limit);
+        p.select(0,first);
+        assert(p.keyboard().keys[first].rect.x>=pm::ui::Piano::area.x);
         auto button=[&](int k) {
             auto r=views[k];
             int u=x(r.cx()),v=y(r.cy());
@@ -115,18 +133,18 @@ void editor() {
         };
         assert(p.pose.threeD);
         for (int d=0;d<2;d++) {
-            int u=x(d?636:396),v=y(d?196:182);
+            int u=x(d?446:206),v=y(d?244:230);
             assert(p.surface(u,v)==8*d+Center);
             p.down(u,v,false,write);
             assert(p.up(u,v)==first+8*d+Center);
             p.down(u,v,true,write);
             assert(p.up(u,v)==first+8*d+Muted);
-            assert(p.surface(u,y(283))==8*d+Cascara);
+            assert(p.surface(u,y(331))==8*d+Cascara);
         }
         auto original=p.pose;
-        p.down(396,182,false,write);
-        p.move(490,204,write);
-        assert(p.up(490,204)==-1 && p.pose.yaw!=original.yaw && p.pose.pitch!=original.pitch);
+        p.down(206,230,false,write);
+        p.move(300,252,write);
+        assert(p.up(300,252)==-1 && p.pose.yaw!=original.yaw && p.pose.pitch!=original.pitch);
         assert(p.wheel(450,211,1) && p.pose.zoom>1);
         button(5);
         assert(p.pose.yaw==original.yaw && p.pose.zoom==1);
@@ -135,8 +153,10 @@ void editor() {
         button(0);
         assert(!p.pose.threeD);
         for (unsigned k=0;k<std::size(presets);++k) {
+            p.down(x(pm::ui::profileName.cx()),y(pm::ui::profileName.cy()),false,write);
+            assert(p.picking);
             p.down(x(kit(k).cx()),y(kit(k).cy()),false,write);
-            assert(p.values==presets[k]);
+            assert(p.values==presets[presetOrder[k]] && !p.picking);
             for (int d=0;d<2;++d) {
                 auto drum=p.pose.drums[d];
                 int u=stageX+int(drum.x),v=stageY-int(drum.y);
@@ -149,13 +169,28 @@ void editor() {
             }
         }
         for (int i=0;i<Body;++i) {
-            auto r=control(i);
+            auto r=control(i).knob;
             p.down(x(r.cx()),y(r.cy()),false,write);
-            p.move(0,720,write); assert(p.values[i]==specs[i].lo);
-            p.move(1040,0,write); assert(p.values[i]==specs[i].hi);
+            p.move(0,r.cy()+200,write); assert(p.values[i]==specs[i].lo);
+            p.move(0,r.cy()-200,write); assert(p.values[i]==specs[i].hi);
             p.up(0,0);
             p.down(x(r.cx()),y(r.cy()),true,write); assert(p.values[i]==defaults[i]);
         }
+        auto enter=[&](Rect r,const char* value){
+            p.down(x(r.cx()),y(r.cy()),false,write);
+            assert(p.input.active());
+            while(*value)p.type(*value++,write);
+            p.type(13,write);assert(!p.input.active());
+        };
+        enter(control(Master).value,"-6.5");assert(p.values[Master]==-6.5f);
+        enter(control(Scatter).value,"25");assert(p.values[Scatter]==25);
+        p.down(x(variationSwitch.cx()),y(variationSwitch.cy()),false,write);assert(!p.values[Scatter]);
+        p.down(x(variationSwitch.cx()),y(variationSwitch.cy()),false,write);assert(p.values[Scatter]==25);
+        enter(control(Hardness).cc,"20");
+        assert(controller(p.routes,Hardness)==20 && controller(p.routes,Position)==-1);
+        auto badge=control(Hardness).cc;
+        p.down(x(badge.cx()),y(badge.cy()),false,write);p.type(127,write);
+        assert(controller(p.routes,Position)==20 && controller(p.routes,Hardness)==-1);
         p.down(420,672,false,write);
         p.move(550,672,write);
         assert(p.up(550,672)<0 && !p.scrolling);
