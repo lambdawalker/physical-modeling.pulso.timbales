@@ -1,0 +1,26 @@
+#pragma once
+#define DISTRHO_PLUGIN_BRAND "Chispa"
+// Preserve the original VST3 class IDs and URIs for session recall.
+#define DISTRHO_PLUGIN_BRAND_ID Tmbl
+#ifdef CHISPA_MULTI
+#define DISTRHO_PLUGIN_NUM_OUTPUTS 6
+#define DISTRHO_PLUGIN_NAME "Chispa Multi"
+#define DISTRHO_PLUGIN_URI "urn:pulso:timbales-multi"
+#define DISTRHO_PLUGIN_UNIQUE_ID TmbM
+#else
+#define DISTRHO_PLUGIN_NUM_OUTPUTS 2
+#define DISTRHO_PLUGIN_NAME "Chispa"
+#define DISTRHO_PLUGIN_URI "urn:pulso:timbales"
+#define DISTRHO_PLUGIN_UNIQUE_ID Tmb1
+#endif
+#define DISTRHO_PLUGIN_HAS_UI 1
+#define DISTRHO_PLUGIN_IS_RT_SAFE 1
+#define DISTRHO_PLUGIN_IS_SYNTH 1
+#define DISTRHO_PLUGIN_WANT_MIDI_INPUT 1
+#define DISTRHO_PLUGIN_NUM_INPUTS 0
+#define DISTRHO_PLUGIN_VST3_CATEGORIES "Instrument|Drum"
+#define DISTRHO_UI_USE_CAIRO 1
+#define DISTRHO_UI_DEFAULT_WIDTH 1040
+#define DISTRHO_UI_DEFAULT_HEIGHT 720
+#define DISTRHO_UI_USER_RESIZABLE 1
+#define DISTRHO_UI_FILE_BROWSER 0

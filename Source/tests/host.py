@@ -1,0 +1,104 @@
+"""Render and recall the Linux VST3 in Pedalboard. Add --demo to regenerate examples."""
+import argparse
+from pathlib import Path
+import wave
+import mido
+import numpy as np
+from pedalboard import VST3Plugin
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("bundle", type=Path)
+parser.add_argument("--demo", action="store_true")
+args = parser.parse_args()
+vst = VST3Plugin(str(args.bundle.resolve()), initialization_timeout=0)
+assert vst.is_instrument
+
+
+def hit(note, velocity=108, t=.01):
+    return mido.Message("note_on", note=note, velocity=velocity, time=t)
+
+
+def render(events, seconds=.5, rate=48000, size=256, reset=True):
+    a = vst(events, seconds, rate, num_channels=2, buffer_size=size, reset=reset)
+    assert np.isfinite(a).all() and abs(a).max() < 1
+    return a
+
+
+def dominant(audio, rate=48000):
+    return np.argmax(abs(np.fft.rfft(audio.mean(axis=0), rate)))
+
+
+def demo():
+    # Original four bars. Grid in sixteenth notes with a short final roll.
+    score = []
+    for bar in range(3):
+        for tick, vel in [(0,113),(3,81),(5,101),(6,74),(8,110),(10,79),(12,100),(15,82)]:
+            score.append((bar*16+tick, 48 if bar != 1 else 40, vel))
+        for tick, note, vel in [(2,42,79),(4,36,111),(9,42,72),(11,36,97),(14,44,99)]:
+            score.append((bar*16+tick,note,vel))
+    for tick, note, vel in [(0,47,119),(2,36,112),(3,37,82),(4,44,105),(6,46,80),
+                             (7,44,89),(8,39,114),(10,36,104),(11,44,86),(12,44,72),
+                             (12.5,44,74),(13,44,87),(13.5,44,93),(14,44,108),(15,36,116),
+                             (16,47,125)]:
+        score.append((48+tick,note,vel))
+    folder = Path(__file__).resolve().parents[2] / "Demos"
+    folder.mkdir(exist_ok=True)
+    midi = mido.MidiFile(type=0, ticks_per_beat=480)
+    track = midi.add_track()
+    track.append(mido.MetaMessage("set_tempo", tempo=500000))
+    messages = []
+    for tick,note,vel in score:
+        start = round(tick*120)
+        messages.append((start,hit(note,vel)))
+        messages.append((start+36,mido.Message("note_off", note=note,velocity=0)))
+    last = 0
+    for tick,msg in sorted(messages, key=lambda pair:pair[0]):
+        track.append(msg.copy(time=tick-last))
+        last = tick
+    path = folder / "Cascara.mid"
+    midi.save(path)
+    events = []
+    t = 0
+    for msg in mido.MidiFile(path):
+        t += msg.time
+        if not msg.is_meta:
+            events.append(msg.copy(time=t))
+    samples = render(events, 9.25)
+    assert np.max(abs(samples[:,384000:])) > .1
+    with wave.open(str(folder / "Cascara.wav"),"wb") as f:
+        f.setparams((2,2,48000,0,"NONE","NONE"))
+        f.writeframes(np.rint(samples.T*32767).astype("<i2").tobytes())
+    print("Demo peak", abs(samples).max(), "RMS", np.mean(samples**2)**.5)
+
+
+if args.demo:
+    demo()
+for rate in (44100,48000,96000):
+    a = render([hit(36)],rate=rate,size=113)
+    assert np.flatnonzero(a[0])[0] == rate//100
+    assert abs(dominant(a,rate)-125) <= 1
+    assert np.array_equal(a,render([hit(36)],rate=rate,size=1024))
+    assert abs(dominant(render([hit(44)],rate=rate),rate)-223) <= 1
+    print("Timing, tuning and block comparison passed at",rate)
+normal = render([hit(36)])
+pressure = mido.Message("control_change",control=1,value=127,time=.08)
+short = render([hit(36),pressure])
+assert np.array_equal(normal[:,:3800],short[:,:3800])
+assert np.linalg.norm(short[:,9500:]) < .2*np.linalg.norm(normal[:,9500:])
+assert not np.any(render([hit(36),hit(35,t=.12)])[:,5760:])
+
+
+def tuning():
+    return vst._get_parameter("Hembra tuning")
+
+
+tuning().raw_value = .57
+b = render([hit(36)], reset=False)
+state = vst.raw_state
+tuning().raw_value = .31
+c = render([hit(36)], reset=False)
+vst.raw_state = state
+assert abs(tuning().raw_value-.57)<1e-5
+d = render([hit(36)], reset=False)
+assert abs(dominant(b)-221)<=2 and abs(dominant(c)-161)<=2 and abs(dominant(d)-221)<=2
+print("Live CC, stop, automation and state recall passed")

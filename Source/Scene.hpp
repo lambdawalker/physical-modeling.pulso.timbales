@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+#include "Art.hpp"
+#include <pm/ui/geometry.hpp>
+#include <pm/ui/triangles.hpp>
+#include <cairo/cairo.h>
+
+namespace chispa {
+namespace art=pulso::art::timbales;
+using pm::ui::Rect;
+constexpr Rect viewport{218,110,604,240};
+constexpr Rect views[]={{224,80,55,25},{286,80,78,25},{371,80,107,25},
+                        {623,80,37,25},{667,80,37,25},{711,80,105,25}};
+
+// Per-editor software depth buffer. Pixel centers and hit tests use the
+// same projection. Static scenes survive repaints for parameter changes.
+class Scene {
+    art::Mesh mesh;
+    std::vector<float> depth;
+    std::vector<uint32_t> pixels;
+    int width=0,height=0;
+    bool dirty=true;
+    void raster(int w,int h) {
+        width=w; height=h;
+        size_t count=size_t(w)*h;
+        depth.assign(count,1);
+        pixels.assign(count,0);
+        float sx=float(w)/viewport.w,sy=float(h)/viewport.h;
+        auto toScreen=[&](pulso::art::Vertex v) {
+            v.x=w*.5f+v.x*sx-.5f;
+            v.y=h*.5f-v.y*sy-.5f;
+            return v;
+        };
+        const auto& t=mesh.triangles;
+        for (size_t i=0;i<t.size();i+=3) {
+            auto a=toScreen(t[i]),b=toScreen(t[i+1]),c=toScreen(t[i+2]);
+            float det=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+            if (std::abs(det)<.0001f) continue;
+            float ux=(c.y-a.y)/det,uy=(a.x-c.x)/det;
+            float vx=(a.y-b.y)/det,vy=(b.x-a.x)/det;
+            int x0=std::max(0,int(std::min({a.x,b.x,c.x})));
+            int x1=std::min(w-1,int(std::max({a.x,b.x,c.x})));
+            int y0=std::max(0,int(std::min({a.y,b.y,c.y})));
+            int y1=std::min(h-1,int(std::max({a.y,b.y,c.y})));
+            for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) {
+                float u=(x-a.x)*ux+(y-a.y)*uy,v=(x-a.x)*vx+(y-a.y)*vy;
+                if (u<0 || v<0 || u+v>1) continue;
+                float z=a.z+(b.z-a.z)*u+(c.z-a.z)*v;
+                int index=y*w+x;
+                if (z>=depth[index]) continue;
+                depth[index]=z;
+                uint32_t argb=255;
+                for (int k=0;k<24;k+=8)
+                    argb=(argb<<8)|unsigned(((a.color>>k)&255)*(1-u-v)+
+                                              ((b.color>>k)&255)*u+((c.color>>k)&255)*v);
+                pixels[index]=argb;
+            }
+        }
+        dirty=false;
+    }
+public:
+    void update(const art::Pose& pose) {
+        mesh.build(pose);
+        dirty=true;
+        if (!pose.threeD) {
+            std::vector<uint32_t>().swap(pixels);
+            std::vector<float>().swap(depth);
+            width=height=0;
+        }
+    }
+    int pick(int x,int y,bool threeD) const {
+        if (threeD && !viewport.contains(x,y)) return -1;
+        return pm::ui::pick(mesh,float(x-viewport.cx()),float((threeD?viewport.cy():217)-y));
+    }
+    void paint(cairo_t* c) {
+        double sx=1,sy=1;
+        cairo_surface_get_device_scale(cairo_get_target(c),&sx,&sy);
+        double dx=viewport.w,dy=viewport.h;
+        cairo_user_to_device_distance(c,&dx,&dy);
+        double aa=dx*sx<=viewport.w*1.5 ? 2 : 1;
+        int w=std::clamp(int(std::round(dx*sx*aa)),1,2416);
+        int h=std::clamp(int(std::round(dy*sy*aa)),1,960);
+        if (dirty || w!=width || h!=height) raster(w,h);
+        cairo_save(c);
+        cairo_translate(c,viewport.x,viewport.y);
+        cairo_scale(c,double(viewport.w)/w,double(viewport.h)/h);
+        auto image=cairo_image_surface_create_for_data(reinterpret_cast<unsigned char*>(pixels.data()),
+                                                       CAIRO_FORMAT_ARGB32,w,h,4*w);
+        cairo_set_source_surface(c,image,0,0);
+        cairo_pattern_set_filter(cairo_get_source(c),CAIRO_FILTER_GOOD);
+        cairo_paint(c);
+        cairo_restore(c);
+        cairo_surface_destroy(image);
+    }
+};
+} // namespace chispa

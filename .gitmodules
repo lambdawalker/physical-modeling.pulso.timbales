@@ -1,0 +1,3 @@
+[submodule "Source/DPF"]
+	path = Source/DPF
+	url = https://github.com/DISTRHO/DPF.git

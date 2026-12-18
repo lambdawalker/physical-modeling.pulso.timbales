@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: MIT
+#include "DistrhoPlugin.hpp"
+#include "Engine.hpp"
+
+START_NAMESPACE_DISTRHO
+using namespace chispa;
+class Chispa final : public Plugin {
+    Engine engine;
+    pm::midi::EventOrder<MidiEvent> midi;
+public:
+    Chispa(): Plugin(total,0,0) {}
+    const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
+    const char* getMaker() const override { return "Pulso"; }
+    const char* getLicense() const override { return "MIT"; }
+    uint32_t getVersion() const override { return d_version(1,0,0); }
+#ifdef CHISPA_MULTI
+    void initPortGroup(uint32_t i, PortGroup& g) override {
+        const char* names[]={"Hembra","Macho","Room"};
+        g.name=g.symbol=names[i];
+    }
+    void initAudioPort(bool, uint32_t i, AudioPort& p) override {
+        char name[32];
+        snprintf(name,sizeof name,"Output_%u",i+1);
+        p.groupId=i/2;
+        p.name=p.symbol=name;
+    }
+#endif
+    void initParameter(uint32_t i, Parameter& p) override {
+        const auto& s=specs[i];
+        p.name=s.name; p.symbol=s.symbol; p.unit=s.unit;
+        p.hints=i>=count ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
+        if (i==Body) {
+            p.hints|=kParameterIsInteger;
+            auto* items=new ParameterEnumerationValue[std::size(pairs)];
+            p.enumValues.values=items;
+            p.enumValues.count=std::size(pairs);
+            p.enumValues.restrictedMode=true;
+            for (unsigned k=0; k<std::size(pairs); ++k) {
+                items[k].value=float(k); items[k].label=pairs[k].name;
+            }
+        }
+        p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
+    }
+    float getParameterValue(uint32_t i) const override { return engine.get(i); }
+    void setParameterValue(uint32_t i, float v) override { engine.set(i,v); }
+    void activate() override { engine.activate(); }
+    void run(const float**, float** out, uint32_t frames, const MidiEvent* events, uint32_t size) override {
+        engine.render(out,frames,midi.prepare(events,size),size,getSampleRate(),DISTRHO_PLUGIN_NUM_OUTPUTS==6);
+    }
+};
+Plugin* createPlugin() { return new Chispa; }
+END_NAMESPACE_DISTRHO

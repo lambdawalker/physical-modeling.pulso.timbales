@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MIT
+#include "DistrhoUI.hpp"
+#include "Draw.hpp"
+
+START_NAMESPACE_DISTRHO
+using namespace chispa;
+class Editor final : public UI {
+    Panel panel;
+    Clock::time_point next{};
+    int editing=-1;
+    Canvas view() const { return {int(getWidth()),int(getHeight())}; }
+    void finish() {
+        if (editing>=0) editParameter(editing,false);
+        editing=-1;
+    }
+    void write(int i,float v) {
+        v=clean(i,v);
+        if (panel.values[i]==v) return;
+        if (editing!=i) {
+            finish(); editParameter(i,true); editing=i;
+        }
+        panel.feedback(i,v);
+        setParameterValue(i,v);
+        if (panel.drag<0) finish();
+    }
+    bool play(int note) {
+        if (note<0) return false;
+        sendNote(0,note,108); sendNote(0,note,0);
+        return true;
+    }
+    void parameterChanged(uint32_t i,float v) override { panel.feedback(i,v); }
+    void uiFocus(bool focus,CrossingMode) override {
+        if (!focus) { finish(); panel.blur(); }
+    }
+    bool onKeyboard(const KeyboardEvent& e) override {
+        if (e.mod&(kModifierAlt|kModifierControl|kModifierSuper)) return false;
+        return play(panel.letter(e.key,e.press));
+    }
+    bool onMouse(const MouseEvent& e) override {
+        int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
+        finish();
+        if (e.press) play(panel.down(x,y,e.button==3,[this](int i,float v){write(i,v);}));
+        else play(panel.up(x,y));
+        repaint();
+        return true;
+    }
+    bool onMotion(const MotionEvent& e) override {
+        panel.move(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
+                   [this](int i,float v){write(i,v);});
+        return panel.drag>=0 || panel.scrolling || panel.movingCamera();
+    }
+    bool onScroll(const ScrollEvent& e) override {
+        return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
+                           e.delta.getY()+e.delta.getX());
+    }
+    void uiIdle() override {
+        if (panel.dirty && Clock::now()>=next) repaint();
+    }
+    void onCairoDisplay(const CairoGraphicsContext& context) override {
+        if (view().scale()>0) Draw(context.handle,panel,view(),DISTRHO_PLUGIN_NUM_OUTPUTS==6);
+        next=Clock::now()+std::chrono::milliseconds(33);
+    }
+public:
+    Editor():UI(Canvas::width,Canvas::height) {
+        static_assert(DISTRHO_UI_DEFAULT_WIDTH==Canvas::width && DISTRHO_UI_DEFAULT_HEIGHT==Canvas::height);
+        setGeometryConstraints(780,540,true,false,false);
+    }
+};
+UI* createUI() { return new Editor; }
+END_NAMESPACE_DISTRHO
