@@ -1,18 +1,59 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "Panel.hpp"
+#ifdef CHISPA_PORTABLE_UI
+#include "Portable.hpp"
+#else
 #include <cairo.h>
+#endif
 #include <cstdio>
 #include <numbers>
 
 namespace chispa {
 class Draw {
+#ifdef CHISPA_PORTABLE_UI
+    Portable& c;
+#else
     cairo_t* c;
+#endif
     Panel& panel;
     Clock::time_point now=Clock::now();
     static constexpr double pi=std::numbers::pi;
     static constexpr unsigned bg=0x101b20, well=0x19282e, edge=0x32444b, ink=0xf6efdf,
         muted=0xa2b7bc, mint=0x68dec4, amber=0xffb46a, accents[]={amber,mint};
+#ifdef CHISPA_PORTABLE_UI
+    void text(double x,double y,const char* s,int size,unsigned rgb,int align=0,bool bold=false,double alpha=1) {
+        c.label(x,y,s,size,rgb,align,bold,alpha);
+    }
+    void box(Rect r,unsigned rgb,double radius=0) { c.fillRect(r,rgb,int(radius)); }
+    void line(double x,double y,double u,double v,unsigned rgb,double w=1,double a=1) {
+        c.stroke(x,y,u,v,rgb,w,a);
+    }
+    void disc(double x,double y,double r,unsigned rgb,double alpha=1) {
+        c.stroke(x,y,x,y,rgb,2*r,alpha);
+    }
+    void drum(int d) {
+        const auto& part=panel.pose.drums[d];
+        double x=stageX+part.x,y=stageY-part.y;
+        double r=part.radius,h=r*part.tilt;
+        for (double side:{-.86,-.31,.31,.86}) {
+            double u=x+r*side,v=y+h*std::sqrt(1-side*side);
+            line(u,v+2,u,v+36,0x34434c,8);
+            line(u-1,v+3,u-1,v+35,0xe2e8ec,4);
+        }
+        box({int(x)-26,int(y+h)+33,52,25},0x1a282b,4);
+        text(x,y+h+50,d?"HI":"LO",12,accents[d],1,true);
+        auto f=panel.flashes[d];
+        double a=f.intensity(now);
+        if (a>0 && f.stroke()!=Choke) {
+            int s=f.stroke();
+            double rad=s==Rim || s==Rimshot || s==Cascara ? .973 : f.radius();
+            x+=(d?1:-1)*r*rad*.51; y+=h*rad*.86+(s==Cascara?52:s==Rim?9:0);
+            disc(x,y,6+(1-a)*31*f.velocity(),accents[d],.35*a);
+            disc(x,y,6,bg,a); disc(x,y,4,accents[d],a);
+        }
+    }
+#else
     void color(unsigned rgb,double a=1) {
         cairo_set_source_rgba(c,(rgb>>16)/255.,((rgb>>8)&255)/255.,(rgb&255)/255.,a);
     }
@@ -128,6 +169,7 @@ class Draw {
         }
         cairo_restore(c);
     }
+#endif
     void stage() {
         for (int i=-13;i<=13;++i) for (int j=-5;j<=5;++j)
             disc(stageX+21*i,stageY+21*j,1,edge,.6);
@@ -142,13 +184,20 @@ class Draw {
         }
         if (pose.threeD) {
             panel.animate(now);
+#ifdef CHISPA_PORTABLE_UI
+            panel.scene.paint(c,true);
+#else
             panel.scene.paint(c);
+#endif
         } else {
             box({511,181,18,144},0x657278,3);
             box({514,182,4,141},0xc7d1cd,2);
             box({500,210,40,20},0x43555c,3);
             box({506,269,28,13},0x28363d,2);
             line(507,271,533,271,0xadc4c4,2);
+#ifdef CHISPA_PORTABLE_UI
+            panel.scene.paint(c,false);
+#endif
             drum(0); drum(1);
         }
         int d=panel.flashes[1].start>panel.flashes[0].start;
@@ -200,12 +249,19 @@ class Draw {
                 if (i==Pressure || i==Master) line(r.x,427,r.x,512,edge);
                 text(x,435,names[i-4],14,ink,1,true);
                 double start=.76*pi, end=start+1.48*pi*u;
+#ifdef CHISPA_PORTABLE_UI
+                c.arc(x,y,25,start,2.24*pi,bg,4);
+                if (end>start) c.arc(x,y,25,start,end,accent,4);
+                disc(x,y+2,20,0x0b1519);
+                disc(x,y,19,0x354950);
+#else
                 color(bg); cairo_new_sub_path(c); cairo_set_line_width(c,4);
                 cairo_arc(c,x,y,25,start,2.24*pi); cairo_stroke(c);
                 color(accent); cairo_arc(c,x,y,25,start,end); cairo_stroke(c);
                 disc(x,y+2,20,0x0b1519);
                 gradient(x,y-19,x,y+19,{0x536970,0x26383e});
                 ellipse(x,y,19,19); cairo_fill(c);
+#endif
                 line(x+8*std::cos(end),y+8*std::sin(end),x+17*std::cos(end),y+17*std::sin(end),ink,3);
                 text(x,516,label,14,accent,1,true);
             }
@@ -224,8 +280,10 @@ class Draw {
             text(r.x+18,r.cy()+5,key,13,accent,1,true);
             text(r.x+36,r.cy()+5,strokeNames[n%8],14,lit?bg:ink);
         }
+#ifndef CHISPA_PORTABLE_UI
         cairo_save(c);
         cairo_rectangle(c,keyboard.x,keyboard.y,keyboard.w,keyboard.h); cairo_clip(c);
+#endif
         for (bool dark:{false,true}) for (int n=0; n<128; ++n) if (black(n)==dark) {
             auto r=pianoKey(n,panel.shift);
             if (r.x+r.w<keyboard.x || r.x>=keyboard.x+keyboard.w) continue;
@@ -241,14 +299,24 @@ class Draw {
                 text(r.cx(),r.y+r.h-10,number,11,dark && !lit?ink:bg,1,true);
             }
         }
+#ifdef CHISPA_PORTABLE_UI
+        box({0,keyboard.y,keyboard.x,keyboard.h},bg);
+        box({keyboard.x+keyboard.w,keyboard.y,Canvas::width-keyboard.x-keyboard.w,keyboard.h},bg);
+#else
         cairo_restore(c);
+#endif
     }
 public:
+#ifdef CHISPA_PORTABLE_UI
+    Draw(Portable& context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
+        c.begin(view,bg);
+#else
     Draw(cairo_t* context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
         cairo_save(c);
         color(bg); cairo_paint(c);
         cairo_translate(c,view.x(),view.y()); cairo_scale(c,view.scale(),view.scale());
         cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);
+#endif
         box({0,0,1040,72},well);
         for (int i=0; i<5; ++i) {
             double h=7+(i%3)*5;
@@ -268,7 +336,9 @@ public:
         text(911,41,"Stop",14,0xffad95,0,true);
         text(1008,41,"Space",13,ink,2);
         stage(); controls(); triggers();
+#ifndef CHISPA_PORTABLE_UI
         cairo_restore(c);
+#endif
         panel.dirty=panel.flashes[0].intensity(now,1.15)>0 || panel.flashes[1].intensity(now,1.15)>0 ||
                      (panel.pose.threeD && (panel.pose.hits[0].age<10 || panel.pose.hits[1].age<10));
     }

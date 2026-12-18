@@ -1,0 +1,28 @@
+Chispa 1.0.0 — Pulso timbales
+
+Choose Large and play T T Q T / U T A F as even eighth notes.
+Compare the sharp steel shell with the head and the two-surface rimshot.
+The low hembra is on the left and the higher macho is on the right.
+
+Stroke      Hembra     Macho
+Open        Q  36      A  44
+Center      W  37      S  45
+Edge        E  38      D  46
+Rimshot     R  39      F  47
+Cáscara     T  40      G  48
+Rim         Y  41      H  49
+Muted       U  42      J  50
+Choke       I  43      K  51
+
+Use Space or Stop for silence. A DAW may reserve letter keys. Play the
+pads, piano or MIDI notes in that case. Click the head, rim or shell.
+Right-click for a muted stroke. Drag to orbit or scroll to zoom.
+Sticks and Vibration can be switched off independently. Disable 3D
+to play the flat view. Drag across the piano to reach other octaves.
+
+The stereo VST3 mixes both drums with the room. Chispa Multi sends
+the hembra to channels 1–2, macho to 3–4 and the room to 5–6.
+All MIDI channels address the same pair. CC1 adds live hand pressure.
+CC120 and CC123 stop both drums and clear the room.
+
+https://github.com/lambdawalker/physical-modeling.pulso.timbales

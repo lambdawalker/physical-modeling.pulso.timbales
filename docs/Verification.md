@@ -1,10 +1,16 @@
-# Chispa 1.0.0 · local verification
+# Chispa 1.0.0 · verification
 
-Built on Linux x86-64 with GCC 15, DPF 4238e1c and pugl 5e2621d. The local standalone uses SDL2 with an X11 display. Tests used a virtual display, dummy audio device and offline bounces. No acoustic listening session, hardware MIDI test, commercial DAW evaluation, Windows or macOS build was performed.
+Original baseline built on Linux x86-64 with GCC 15, DPF 4238e1c and pugl 5e2621d. The local standalone uses SDL2 with an X11 display. Tests used a virtual display, dummy audio device and offline bounces. No acoustic listening session, hardware MIDI test, commercial DAW evaluation, Windows or macOS build was performed.
 
-## Checks
+## Pulso integration
 
-- Pulso Common tests, Art geometry tests, independent header compilation and the strict workspace audit passed. The Art checkout switched to pinned dependency builds during development and no longer has its old sync utility. The required Art headers and MIT license were copied into the instrument. The isolated build used the embedded headers and local Git mirrors for the exact DPF and pugl commits.
+The Linux VST3 matched the original build at `24a4d7f` sample for sample on a fixed 48 kHz, 113-frame test with all sixteen strokes and a live pressure change. Both VST3 factory loads exposed two classes. The native bus tests measured zero difference from the engine for stereo and Multi. Pedalboard emitted component shutdown warnings on both builds.
+
+The [portable editor test](../Source/tests/portable.cpp) checks the rendered pair, hit regions, accented labels, resize and 2D mode. The release pipeline exercises the installable packages on Linux, Windows and macOS. See the [run for the revision being tested](https://github.com/lambdawalker/physical-modeling.pulso.timbales/actions/workflows/release.yml) for actual runner outcomes.
+
+## Original Linux checks
+
+- Pulso Common tests, Art geometry tests, independent header compilation and the strict workspace audit passed.
 - Both VST3 bundles loaded through the factory with two classes apiece. The processor check in `Source/tests/buses.cpp` instantiates each native module and checks instrument inputs, group names, routing, cleared buffers and output samples. Each of the 16 mapped notes at sample 317 in a 4096-frame block at 44.1, 48 and 96 kHz matched the engine exactly. Silent chokes, unused pairs and pre-hit samples stayed silent. The two dry buses and the separate stereo room returned audio on the expected channels.
 - `Source/tests/engine.cpp` checks exact renders at block sizes 1, 64, 113, 256 and 1024. It also tests CC ordering, choke, overload, panic, rate changes, the velocity response, all presets and each sound control. The minimum normalized difference across the 16 control sweeps exceeded 0.14. This detects changes without rating their musical usefulness.
 - Four engines on an AMD Ryzen Threadripper 3970X used around 0.6% of one core combined at idle and 5.8% combined during paired rimshots every 1024 samples at 48 kHz. Each engine holds 269600 bytes in this build, excluding host, MIDI scratch and graphics. These are elapsed-time observations from a short offline test.

@@ -1,6 +1,6 @@
 # Chispa
 
-Chispa is a physically modeled pair of timbales for Linux x86-64. The larger hembra sits on the left and the higher macho on the right. Every sound comes from the stick contact, head, hoop and metal shell. No samples or network access are required.
+Chispa is a physically modeled pair of timbales for Linux, Windows and macOS. The larger hembra sits on the left and the higher macho on the right. Every sound comes from the stick contact, head, hoop and metal shell. No samples or network access are required.
 
 [Listen to the demo](Demos/Cascara.wav) · [Use its MIDI](Demos/Cascara.mid) · [Model and controls](docs/Model.md) · [Verification](docs/Verification.md)
 
@@ -34,22 +34,38 @@ Click the drawn head, lip, hoop face or shell. Right-click the drum for a muted 
 - These are one-shots. Note-off, zero-velocity note-on, sustain and transport changes leave the tails alone. CC120 and CC123 stop both drums and clear the room. A host reset or sample-rate change starts a fresh engine.
 - **Chispa Multi** has three stereo buses in order, Hembra dry, Macho dry and Room wet. Enable all three returns in the host. A host that only plays the first bus will only hear the hembra. The regular stereo build mixes all three.
 
+## Downloads and installation
+
+Open a [successful Actions run](https://github.com/lambdawalker/physical-modeling.pulso.timbales/actions/workflows/release.yml) and pick the package for your system. GitHub may require sign-in for workflow artifacts. Tagged builds are published to [Releases](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases).
+
+| System | Package | How to use it |
+| --- | --- | --- |
+| Linux x86-64 | `chispa-packages` | Install the Debian package or extract both bundles from the VST3 ZIP. The standalone tarball includes SDL2. |
+| Windows x64 | `chispa-packages` | Use the Setup executable to install the application and both VST3s. The ZIP is the portable app. |
+| macOS Intel or Apple silicon | `chispa-macos-installer` | Mount the DMG and open Install Chispa. The universal app ZIP in `chispa-packages` is for standalone use. |
+
+Select a VST3 directory your host scans, then rescan. The macOS builds are ad-hoc signed. The installers have no commercial signing certificate. The `native-inputs` archive is an intermediate build artifact.
+
 ## Build from source
 
 Use GNU Make, a C++20 compiler, pkg-config, X11 and Cairo development packages. Install SDL2 development headers for standalone. With the dependencies available locally the binaries run offline.
 
 ```sh
-git clone --recurse-submodules https://github.com/lambdawalker/physical-modeling.timbales.git Chispa
+git clone --recurse-submodules --shallow-submodules https://github.com/lambdawalker/physical-modeling.pulso.timbales.git Chispa
 cd Chispa
 make -C Source -j4 vst3
 make -C Source -j4 MULTI=1 vst3
 Source/standalone/build.sh
 scripts/test.sh
 # Optional hosted checks with pedalboard, numpy and mido
-python3 Source/tests/host.py bin/Chispa.vst3 --demo
+python3 Source/tests/host.py bin/Chispa.vst3
 scripts/package.sh
 ```
 
 For an existing checkout, run `git submodule update --init --recursive` before building. The standalone executable builds into `Source/standalone/out/`. The package script puts a local archive in `dist/`. It does not install or publish anything. Remove only the two named bundles to uninstall. No plugin-specific files are written to user settings.
 
-DPF and its pugl submodule are pinned. The build uses Pulso Common and Art headers from adjacent development checkouts when available, with the required headers and notices also in `Source/vendor/` for independent builds. A software renderer projects the 3D mesh into a per-window depth buffer. Both editors use that same geometry for picking. No GPU renderer is needed.
+## Pulso dependencies
+
+Chispa pins [Common](https://github.com/lambdawalker/physical-modeling.pulso.common) and [Art](https://github.com/lambdawalker/physical-modeling.pulso.art) as submodules under `Source/vendor/pulso/`. Common supplies MIDI ordering, resonators, the room, bus mapping, picking, drawing and shared build tools. The [timbales model](https://github.com/lambdawalker/physical-modeling.pulso.art/blob/main/include/pulso/art/timbales.hpp) supplies the steel shells, head motion, stick rebound and hit regions. Both editors compile it directly. No adjacent repositories are needed.
+
+The [release workflow](.github/workflows/release.yml) uses the same Common revision as the product. For a cross-build on Linux, follow the [shared setup](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/agents/verification.md). Set `DEPS` to a fresh external directory, run `Source/standalone/setup.sh` once and run `scripts/build.sh`. The Linux native editor uses Cairo. Portable builds use the shared pixel surface, embedded fonts and the same control layout. The macOS runner assembles the universal VST3 bundles and installer.

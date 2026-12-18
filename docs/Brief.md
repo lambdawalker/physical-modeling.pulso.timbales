@@ -1,6 +1,6 @@
 # Chispa • design brief
 
-Build a sample-free Latin percussion pair for Linux x86-64 VST3 hosts, with a local SDL audition app. Stereo by default and a separate Multi variant for mixing. No sequencer, external kits, system installation or publication. Start dry and verify head motion, then add steel, contact and reflections. Aim for zero processing latency and under 10% of one local core at 48 kHz per active instance.
+Build a sample-free Latin percussion pair for Linux, Windows and macOS VST3 hosts, with a standalone SDL audition app. Stereo by default and a separate Multi variant for mixing. No sequencer, external kits, system installation or publication. Start dry and verify head motion, then add steel, contact and reflections. Aim for zero processing latency and under 10% of one local core at 48 kHz per active instance.
 
 The player faces a shared stand with a 15-inch hembra on the left and a 14-inch macho on the right. Use a wood stick and the free hand for damping. Play T T Q T / U T A F as eighth notes. Let the rimshot ring, then press K. Space stops both and the room.
 

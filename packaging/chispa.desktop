@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Chispa
+Comment=Play a pair of physically modeled timbales
+Exec=/usr/bin/chispa
+Icon=audio-x-generic
+Terminal=false
+Categories=AudioVideo;Audio;Music;

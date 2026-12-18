@@ -3,7 +3,9 @@
 #include "Art.hpp"
 #include <pm/ui/geometry.hpp>
 #include <pm/ui/triangles.hpp>
+#ifndef CHISPA_PORTABLE_UI
 #include <cairo/cairo.h>
+#endif
 
 namespace chispa {
 namespace art=pulso::art::timbales;
@@ -72,6 +74,38 @@ public:
         if (threeD && !viewport.contains(x,y)) return -1;
         return pm::ui::pick(mesh,float(x-viewport.cx()),float((threeD?viewport.cy():217)-y));
     }
+#ifdef CHISPA_PORTABLE_UI
+    // Composite the same depth-tested geometry into the portable pixel buffer.
+    // A two-by-two resolve prevents thin rims disappearing at laptop scale.
+    template<class Surface>
+    void paint(Surface& surface,bool threeD) {
+        const int x0=surface.pixel(viewport.x);
+        const int y0=surface.pixel((threeD?viewport.cy():217)-viewport.h/2);
+        const int w=surface.pixel(viewport.w), h=surface.pixel(viewport.h);
+        if (w<1 || h<1) return;
+        const int aa=threeD && w<=906 ? 2 : 1;
+        const int rw=std::min(w*aa,2416),rh=std::min(h*aa,960);
+        if (dirty || width!=rw || height!=rh) raster(rw,rh);
+        for (int y=0;y<h;++y) {
+            auto* dst=surface.screen[y+y0]+x0;
+            int srcY=y*rh/h;
+            for (int x=0;x<w;++x) {
+                const auto* src=pixels.data()+srcY*rw+x*rw/w;
+                if (aa==1) {
+                    if (*src) dst[x]=*src;
+                } else {
+                    unsigned rb=0,g=0;
+                    for (int offset:{0,1,rw,rw+1}) {
+                        unsigned rgb=src[offset]?src[offset]:dst[x];
+                        rb+=rgb&0xff00ff;
+                        g+=rgb&0xff00;
+                    }
+                    dst[x]=((rb>>2)&0xff00ff)|((g>>2)&0xff00);
+                }
+            }
+        }
+    }
+#else
     void paint(cairo_t* c) {
         double sx=1,sy=1;
         cairo_surface_get_device_scale(cairo_get_target(c),&sx,&sy);
@@ -92,5 +126,6 @@ public:
         cairo_restore(c);
         cairo_surface_destroy(image);
     }
+#endif
 };
 } // namespace chispa

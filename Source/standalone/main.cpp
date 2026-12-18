@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: MIT
+#ifndef CHISPA_SYSTEM_CAIRO
+#define CHISPA_PORTABLE_UI
+#endif
+#define SDL_MAIN_HANDLED
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include "../Engine.hpp"
 #include "../Draw.hpp"
 #include <SDL.h>
@@ -56,6 +63,7 @@ int error() {
 }
 
 int main(int argc,char** argv) {
+    SDL_SetMainReady();
     bool test=argc==2 && std::string_view(argv[1])=="--test";
     if (SDL_Init(SDL_INIT_AUDIO|SDL_INIT_VIDEO)<0) return error();
     auto audio=std::make_unique<Audio>();
@@ -69,6 +77,9 @@ int main(int argc,char** argv) {
     if (!window) return error();
     SDL_SetWindowMinimumSize(window,780,540);
     Panel p;
+#ifdef CHISPA_PORTABLE_UI
+    Portable output;
+#endif
     auto write=[&](int i,float value) {
         p.feedback(i,value);
         audio->controls[i]=p.values[i];
@@ -115,6 +126,19 @@ int main(int argc,char** argv) {
             screen=SDL_GetWindowSurface(window);
             if (!screen) return error();
             canvas={screen->w,screen->h};
+#ifdef CHISPA_PORTABLE_UI
+            if (canvas.w<2 || canvas.h<2) { SDL_Delay(15); continue; }
+            Draw(output,p,canvas);
+            SDL_FillRect(screen,nullptr,SDL_MapRGB(screen->format,16,27,32));
+            if (SDL_MUSTLOCK(screen) && SDL_LockSurface(screen)<0) return error();
+            auto* dest=static_cast<Uint8*>(screen->pixels)+canvas.y()*screen->pitch+
+                       canvas.x()*screen->format->BytesPerPixel;
+            auto& frame=output.screen;
+            int result=SDL_ConvertPixels(frame.w,frame.h,SDL_PIXELFORMAT_RGB888,frame.data.data(),
+                                         frame.w*4,screen->format->format,dest,screen->pitch);
+            if (SDL_MUSTLOCK(screen)) SDL_UnlockSurface(screen);
+            if (result<0) return error();
+#else
             auto* surface=cairo_image_surface_create(CAIRO_FORMAT_RGB24,canvas.w,canvas.h);
             auto* c=cairo_create(surface);
             Draw(c,p,canvas);
@@ -125,6 +149,7 @@ int main(int argc,char** argv) {
                               cairo_image_surface_get_stride(surface),screen->format->format,screen->pixels,screen->pitch);
             if (SDL_MUSTLOCK(screen)) SDL_UnlockSurface(screen);
             cairo_surface_destroy(surface);
+#endif
             SDL_UpdateWindowSurface(window);
         }
         if (test && SDL_GetTicks()-start>300) running=false;

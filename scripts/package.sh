@@ -13,7 +13,7 @@ cp -r bin/{Chispa,ChispaMulti}.vst3 "$dir/VST3/"
 cp -r README.md LICENSE Demos Screenshots docs "$dir/"
 cp Source/DPF/LICENSE "$dir/Notices/DPF"
 cp Source/DPF/dgl/src/pugl-upstream/COPYING "$dir/Notices/Pugl"
-cp Source/vendor/pm/LICENSE "$dir/Notices/Common"
+cp Source/vendor/pulso/common/LICENSE "$dir/Notices/Common"
 cp Source/vendor/pulso/art/LICENSE "$dir/Notices/Art"
 if [[ -x Source/standalone/out/Chispa ]]; then
     mkdir "$dir/Linux"
