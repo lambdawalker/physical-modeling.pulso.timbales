@@ -1,12 +1,24 @@
 # Chispa 1.0.0 · verification
 
-Original baseline built on Linux x86-64 with GCC 15, DPF 4238e1c and pugl 5e2621d. The local standalone uses SDL2 with an X11 display. Tests used a virtual display, dummy audio device and offline bounces. No acoustic listening session, hardware MIDI test, commercial DAW evaluation, Windows or macOS build was performed.
+The original Linux x86-64 baseline used GCC 15, DPF 4238e1c and pugl 5e2621d. The tests used a virtual display, dummy audio device and offline bounces. These checks do not cover an acoustic listening session, physical MIDI controllers or a commercial DAW.
 
 ## Pulso integration
 
 The Linux VST3 matched the original build at `24a4d7f` sample for sample on a fixed 48 kHz, 113-frame test with all sixteen strokes and a live pressure change. Both VST3 factory loads exposed two classes. The native bus tests measured zero difference from the engine for stereo and Multi. Pedalboard emitted component shutdown warnings on both builds.
 
-The [portable editor test](../Source/tests/portable.cpp) checks the rendered pair, hit regions, accented labels, resize and 2D mode. The release pipeline exercises the installable packages on Linux, Windows and macOS. See the [run for the revision being tested](https://github.com/lambdawalker/physical-modeling.pulso.timbales/actions/workflows/release.yml) for actual runner outcomes.
+A clean recursive clone built both variants without neighboring repositories. The [host test](../Source/tests/host.py) confirmed timing, tuning and matching 113- and 1024-frame renders at 44.1, 48 and 96 kHz. Live pressure, stop, automation and state recall passed at 48 kHz. Both native editors opened in Pedalboard under Xvfb with XFCE settings. The [portable editor test](../Source/tests/portable.cpp) checks rendered surfaces, strike regions, accented labels and four sizes from 780 × 540 through 2080 × 1440, plus the flat view.
+
+### Installers
+
+[GitHub Actions run 50391600285](https://github.com/lambdawalker/physical-modeling.pulso.timbales/actions/runs/50391600285) passed on all three platforms at [3207e54](https://github.com/lambdawalker/physical-modeling.pulso.timbales/commit/3207e5446d2eb62fdcb2c9f4db6a797a54e3cebd). Each runner loaded Chispa and Chispa Multi from a custom folder and exercised standalone audio with dummy devices.
+
+| Platform | Additional checks |
+| --- | --- |
+| Linux x86-64 | Install the Debian package, load both bundles from the default folder, change the location with debconf and purge while preserving an unrelated file. |
+| Windows x64 | Run Setup, verify both installed factories and remove Chispa without deleting another plug-in. |
+| macOS | Verify Intel and Apple silicon slices and ad-hoc signatures, mount the DMG and run the included installer. |
+
+The development build produced `chispa-packages` and `chispa-macos-installer`. The publication script ran against a mock GitHub release. The live publish job requires a version tag.
 
 ## Original Linux checks
 

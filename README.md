@@ -8,7 +8,9 @@ Chispa is a physically modeled pair of timbales for Linux, Windows and macOS. Th
 
 ## Play
 
-From a fresh checkout, [build Chispa](#build-from-source) and run `./Source/standalone/out/Chispa` for a mouse and computer-keyboard audition. In the packaged Linux archive, run `./Linux/Chispa`. For MIDI and automation, open **Chispa** as an instrument in a VST3 host. The bundles are in `bin/` in a local build or `VST3/` in the Linux archive. Copy the entire desired .vst3 directory into a scanned location such as `~/.vst3/` and rescan. The standalone uses SDL2. Both editors use X11 and Cairo.
+Open **Chispa** in your DAW for MIDI and automation. For a quick audition with the mouse or computer keyboard, start the standalone app. See [downloads and installation](#downloads-and-installation) for your platform.
+
+On Linux, run `chispa` after installing the Debian package or `./Chispa/Chispa` after extracting the portable tarball. For a manual VST3 installation, copy the complete `Chispa.vst3` and `ChispaMulti.vst3` folders from the VST3 ZIP to a scanned folder such as `~/.vst3/` and rescan.
 
 Start with **Q** or MIDI **36**. Listen to the free ring. Tap **T** on the shell, then **F** across the head and hoop. Try **T T Q T / U T A F** as even eighth notes. Stop the ringing macho with **K**, or stop everything including reflections with **Space** or note **35**. In a host that reserves keyboard shortcuts use the pads, piano or MIDI input.
 
@@ -62,7 +64,7 @@ python3 Source/tests/host.py bin/Chispa.vst3
 scripts/package.sh
 ```
 
-For an existing checkout, run `git submodule update --init --recursive` before building. The standalone executable builds into `Source/standalone/out/`. The package script puts a local archive in `dist/`. It does not install or publish anything. Remove only the two named bundles to uninstall. No plugin-specific files are written to user settings.
+For an existing checkout, run `git submodule update --init --recursive` before building. The VST3 bundles build into `bin/`. Start the app with `./Source/standalone/out/Chispa`. The optional `scripts/package.sh` command creates a local archive under `dist/` with the plug-ins in `VST3/` and the app in `Linux/` when built. It does not install or publish anything.
 
 ## Pulso dependencies
 
