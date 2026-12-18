@@ -266,10 +266,7 @@ class Draw {
             dial.paint(g,panel.input,i,panel.values[i],s.lo,s.hi,units(i),controller(panel.routes,i),
                        i==Scatter?mint:amber);
         }
-        bool enabled=panel.values[Scatter]>0;
-        auto t=variationSwitch;
-        box(t,enabled?mint:edge,8);
-        box({t.x+(enabled?13:3),t.y+3,10,10},enabled?bg:theme::sand,5);
+        pm::ui::paintSwitch(g,variationSwitch,panel.values[Scatter]>0);
         const int x=1045;
         bool cc=panel.input.active()&&panel.input.kind==pm::ui::Entry::Controller;
         text(x,427,cc?"CC 0 - 119":"VALUE",12,amber,1,true);
@@ -290,30 +287,17 @@ class Draw {
             text(r.x+18,r.cy()+5,key,13,accent,1,true);
             text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
         }
-        g.frame(keyboard.inset(-8),well,9);
-        for(bool dark:{false,true})for(int n=0;n<128;++n)if(black(n)==dark){
-            auto r=pianoKey(n,panel.shift);
-            int right=std::min(r.x+r.w,keyboard.x+keyboard.w);
-            r.x=std::max(keyboard.x,r.x);r.w=right-r.x;
-            if(r.w<3)continue;
+        int current=panel.padIndex();
+        panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])));
+        panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
+            constexpr const char* symbols[]={"O","C","E","RS","Ca","R","M","X"};
             int k=action(n);
-            bool lit=k>=0&&panel.flashes[k/8].intensity(now)>0&&panel.flashes[k/8].stroke()==k%8;
-            unsigned accent=k>=0?accents[k/8]:n==stop?0xed826a:edge;
-            unsigned face=lit?amber:dark?well:k>=0?0xece6d9:theme::raised;
-            unsigned label=lit?bg:k<0?muted:dark?accent:bg;
-            box(r,accent,3);
-            box({r.x,r.y,r.w,r.h-(dark?2:5)},face,3);
-            // Give the sharps a side margin. The narrow layout puts the
-            // octave under the pitch and fits C#-1 through F#9 at every scale.
-            Rect title=r;
-            if(dark){++title.x;title.w-=2;}
-            pm::ui::noteName(g,title,n,dark,label);
-            if(r.w<15)continue;
-            if(n>=first&&n<first+16){
-                char key[2]={char(std::toupper(keys[k])),0};
-                text(r.cx(),r.y+r.h-9,key,13,label,1,true);
-            }else if(n==stop&&r.w>=34)text(r.cx(),r.y+r.h-9,"Stop",11,accent,1,true);
-        }
+            if(n==stop)return {n,'!',"X"};
+            if(k<0)return {n,0,nullptr,false,true};
+            const auto& f=panel.flashes[k/8];
+            char key=n==first+k?char(std::toupper(keys[k])):0;
+            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.stroke()==k%8,k/8==panel.selected};
+        });
     }
     void header(bool multi){
         pm::ui::brand(g,"CHISPA",presetNames[panel.preset]);

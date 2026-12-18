@@ -115,9 +115,17 @@ void editor() {
             assert(p.letter(keys[n],true)==36+n);
             assert(p.letter(keys[n],true)<0);
             p.letter(keys[n],false);
-            auto k=pianoKey(36+n,p.shift);
+            auto k=p.keyboard().keys[36+n].rect;
             assert(p.noteAt(x(k.cx()),y(k.y+k.h-8))==36+n);
         }
+        auto next=pm::ui::Piano::step(1),play=pm::ui::Piano::fire;
+        assert(p.down(x(next.cx()),y(next.cy()),false,write)<0);
+        assert(p.down(x(play.cx()),y(play.cy()),false,write)==first+Center);
+        auto thumb=p.keyboard().thumb();
+        p.down(x(thumb.cx()),y(thumb.cy()),false,write);
+        assert(p.up(x(1090),y(thumb.cy()))<0&&p.shift==p.keyboard().limit);
+        p.select(0,first);
+        assert(p.keyboard().keys[first].rect.x>=pm::ui::Piano::area.x);
         auto button=[&](int k) {
             auto r=views[k];
             int u=x(r.cx()),v=y(r.cy());
