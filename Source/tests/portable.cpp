@@ -13,13 +13,15 @@ int main(int argc,char** argv) {
     for (Canvas view : {Canvas{840,600}, Canvas{1120,800}, Canvas{1451,861}, Canvas{2240,1600}}) {
         Draw(output,panel,view);
         auto& image=output.screen;
+        auto& shortcut=output.font(pm::ui::sizes[pm::ui::mono],pm::ui::mono);
+        assert(shortcut.width("I")==shortcut.width("W"));
         assert(image.w==output.pixel(Canvas::width) && image.h==output.pixel(Canvas::height));
         assert(image.w<=view.w && image.h<=view.h);
         assert(panel.surface(206,230)==Center && panel.surface(446,244)==8+Center);
         const auto pixel=[&](int x,int y) {return image[output.pixel(y)][output.pixel(x)]&0xffffffu;};
         assert(pixel(206,230)!=pixel(30,230));
         assert(pixel(446,244)!=pixel(30,230));
-        auto& label=output.font(14,false);
+        auto& label=output.font(14,pm::ui::regular);
         for (unsigned i=0;i<std::size(label.extra);++i) {
             std::string_view text=label.extra[i];
             const auto& glyph=label.next(text);
