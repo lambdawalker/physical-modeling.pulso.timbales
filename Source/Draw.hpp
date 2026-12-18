@@ -303,7 +303,11 @@ class Draw {
             unsigned label=lit?bg:k<0?muted:dark?accent:bg;
             box(r,accent,3);
             box({r.x,r.y,r.w,r.h-(dark?2:5)},face,3);
-            pm::ui::noteName(g,r,n,dark,label);
+            // Give the sharps a side margin. The narrow layout puts the
+            // octave under the pitch and fits C#-1 through F#9 at every scale.
+            Rect title=r;
+            if(dark){++title.x;title.w-=2;}
+            pm::ui::noteName(g,title,n,dark,label);
             if(r.w<15)continue;
             if(n>=first&&n<first+16){
                 char key[2]={char(std::toupper(keys[k])),0};

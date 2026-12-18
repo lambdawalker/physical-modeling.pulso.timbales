@@ -34,6 +34,22 @@ int main(int argc,char** argv) {
             assert(file.good());
         }
     }
+    // The negative octave has the longest note labels. Require visible
+    // ink for both the pitch and the octave on all five black keys.
+    panel.scroll(0);
+    for (Canvas view : {Canvas{840,600},Canvas{1120,800},Canvas{2240,1600}}) {
+        Draw(output,panel,view);
+        for (int note : {1,3,6,8,10}) {
+            auto r=pianoKey(note,0);
+            for (int y : {r.y+3,r.y+15}) {
+                bool ink=false;
+                for(int v=output.pixel(y);v<output.pixel(y+11);++v)
+                    for(int u=output.pixel(r.x+2);u<output.pixel(r.x+r.w-2);++u)
+                        ink|=(output.screen[v][u]&255u)>75;
+                assert(ink);
+            }
+        }
+    }
     auto edit=[](int,float){};
     panel.down(views[0].cx(),views[0].cy(),false,edit);
     assert(!panel.pose.threeD);
