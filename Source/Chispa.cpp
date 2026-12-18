@@ -26,6 +26,16 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=mapStart){
+            const auto& target=specs[i-mapStart];
+            char name[64],symbol[64];
+            snprintf(name,sizeof name,"%s CC",target.name);
+            snprintf(symbol,sizeof symbol,"%s_cc",target.symbol);
+            p.name=name;p.symbol=symbol;
+            p.hints=kParameterIsInteger|kParameterIsHidden|kParameterIsAutomatable;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=120;
+            return;
+        }
         const auto& s=specs[i];
         p.name=s.name; p.symbol=s.symbol; p.unit=s.unit;
         p.hints=i>=count ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
@@ -46,6 +56,7 @@ public:
     void activate() override { engine.activate(); }
     void run(const float**, float** out, uint32_t frames, const MidiEvent* events, uint32_t size) override {
         engine.render(out,frames,midi.prepare(events,size),size,getSampleRate(),DISTRHO_PLUGIN_NUM_OUTPUTS==6);
+        for(int i=0;i<Body;++i)if(engine.changed[i])requestParameterValueChange(i,engine.get(i));
     }
 };
 Plugin* createPlugin() { return new Chispa; }

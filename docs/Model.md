@@ -31,12 +31,13 @@ Indices are zero-based product parameters in `Source/Controls.hpp`. DPF may expo
 | 3, 7 | hembra_pan, macho_pan | −100–100% | −32, 32 | Live dry stereo position, isolate channels at endpoints |
 | 8 | hardness | 0–100% | 64 | Shorter pulse and stronger high frequencies on next strike |
 | 9 | position | 0–100% | 51 | Open stroke aim from 4 to 88% head radius, compare center and edge |
-| 10 | scatter | 0–100% | 26 | Next hit uniform signed displacement up to 8.5% of head radius or 1.8% on metal, also varies steel mode balance. Zero removes scatter |
+| 10 | scatter | 0–100% | 26 | Variation samples the bounded interval around the next open position, or the stroke radius on other hits. Depth scales the full range and also varies the steel mode balance. Zero removes scatter |
 | 11 | pressure | 0–100% | 0 | Live hand loss, compare mid-tail CC1 with free decay |
 | 12 | shell | 0–150% | 100 | Live shell pickup, compare metallic part of cáscara |
 | 13 | room | 0–100% | 16 | Live send, listen to delayed wet bus alone |
 | 14 | master | −36–6 dB | −3 | Live output gain before limiting |
-| 15 | pair | 0–4 | 0 | Live discrete shell and partial family. Host changes preserve all other parameters. Header buttons replace the whole patch |
+| 15 | pair | 0–4 | 0 | Live discrete shell and partial family. Host changes preserve all other parameters. The preset picker replaces the whole patch |
 | 16, 17 | hembra_hit, macho_hit | 0–16777215 | 0 | Hidden outputs only. Sequence, radius, velocity and stroke for editor feedback |
+| 18–32 | sound parameter symbols with `_cc` suffix | 0–120 | 0 | Hidden input for each knob. Zero restores factory routing. Other values store CC number plus one |
 
-MIDI events use sample offsets. For up to 512 incoming events, ordinary CCs at a given frame precede notes with otherwise stable order. Larger blocks preserve incoming order and expect time-sorted host events. Random streams are deterministic per drum and restart on reset. Host state stores the sound parameters, excluding room memory, tails, temporary controllers and strike history. The standalone queues 128 mouse and keyboard strikes between callbacks. When saturated it drops new attacks and preserves panic.
+MIDI events use sample offsets. For up to 512 incoming events, ordinary CCs at a given frame precede notes with otherwise stable order. Larger blocks preserve incoming order and expect time-sorted host events. Random streams are deterministic per drum and restart on reset. Host state stores the sound parameters and CC assignments, excluding room memory, tails, temporary controllers and strike history. The standalone queues 128 mouse and keyboard strikes between callbacks. When saturated it drops new attacks and preserves panic.

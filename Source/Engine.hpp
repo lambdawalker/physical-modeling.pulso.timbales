@@ -29,9 +29,18 @@ class Engine {
         int status=data[0]&240, key=data[1], value=data[2];
         if (key>127 || value>127) return;
         if (status==0xb0) {
+            if(key<120){
+                for(int j=0;j<Body;++j)if(routes[j]==key+1){
+                    auto s=specs[j];
+                    set(j,s.lo+(s.hi-s.lo)*value/127.f);
+                    target[j]=j==Master?float(std::pow(10.,patch[j]*.05)):patch[j];
+                    changed[j]=true;
+                    return;
+                }
+            }
             switch (key) {
-            case 1: wheel=value/127.; break;
-            case 20: aim=value/127.; break;
+            case 1: if(!routes[Pressure])wheel=value/127.; break;
+            case 20: if(!routes[Position])aim=value/127.; break;
             case 121: wheel=0; aim=-1; break;
             case 120: case 123: resetSound(); break;
             }
@@ -52,10 +61,22 @@ class Engine {
     }
 public:
     Patch patch=defaults;
+    Routes routes{};
+    std::array<bool,Body> changed{};
     float get(unsigned i) const {
-        return i<count ? patch[i] : i<total ? hits[i-count] : 0;
+        if(i>=mapStart)return i<total?routes[i-mapStart]:0;
+        return i<count ? patch[i] : hits[i-count];
     }
     void set(unsigned i, float value) {
+        if(i>=mapStart && i<total){
+            int code=int(clean(i,value));
+            if(routes[i-mapStart]!=code){
+                routes[i-mapStart]=code;
+                if(controller(routes,Pressure)!=1||routes[Pressure])wheel=0;
+                if(controller(routes,Position)!=20||routes[Position])aim=-1;
+            }
+            return;
+        }
         if (i>=count) return;
         patch[i]=clean(i,value);
         if (i==Position) aim=-1;
@@ -64,6 +85,7 @@ public:
     template<class Midi>
     void render(float** outputs, unsigned frames, const Midi* events, unsigned size,
                 double sr, bool multi=false) {
+        changed.fill(false);
         Buses::Block buses{{outputs,multi ? Buses::channels : 2}};
         if (multi && !buses.valid()) return;
         target=patch;

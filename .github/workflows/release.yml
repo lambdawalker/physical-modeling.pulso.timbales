@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   packages:
-    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@63d86da7a6ac46f1b8b690556c59d559e4eff507
+    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@645c0ef2a759f195963f412503717810b2a7a797
     with:
       product: Chispa
       slug: chispa
