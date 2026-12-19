@@ -5,11 +5,22 @@
 #include <chrono>
 #include <cctype>
 #include <pm/ui/piano.hpp>
+#include <pm/ui/strike_pad.hpp>
+#include <pm/ui/storage.hpp>
 
 namespace chispa {
 using Canvas=pm::ui::Canvas<1120,800>;
 
 using pm::ui::Dial;
+using Pad=pm::ui::StrikePad;
+using Surface=pm::ui::HandSurface;
+namespace xy=pm::engines::strike::hand;
+constexpr Rect surfaceButton{292,89,127,30},placeButton{29,421,134,32},
+               recordButton{29,462,134,32};
+constexpr Dial restDial(int i){
+    int x=210+85*i;
+    return {{x-19,435,38,38},{x-31,473,62,22},{}};
+}
 using Clock=std::chrono::steady_clock;
 
 
@@ -56,9 +67,79 @@ class Panel:public pm::ui::PairPiano {
     int pressed=-1;
     float startYaw=0,startPitch=0;
     bool rotating=false;
-    void rebuild() { scene.update(pose); dirty=true; }
+    void rebuild() {
+        for(int d=0;d<2;d++){
+            auto& t=targets[d];
+            auto decode=[](xy::Location p){
+                if(p.face==xy::head){
+                    xy::Disk point(p);
+                    return pulso::art::detail::ContactPoint{1,float(point.x),float(point.y)};
+                }
+                return pulso::art::detail::ContactPoint{int(p.face),p.x/127.f,p.y/127.f};
+            };
+            pose.preview[d]=decode(surfaceMode&&d==selected?t.aim.point:xy::Location{});
+            pose.rest[d]=decode(t.rest);
+            pose.strike[d]=decode(pose.hits[d].age<.42f?t.last:xy::Location{});
+        }
+        scene.update(pose); dirty=true;
+    }
 public:
     Scene scene;
+    Surface targets[2];
+    Pad padControl;
+    static constexpr int entry=total;
+    bool surfaceMode=false,sendTouch=false;
+    xy::Touch pending{};
+    xy::Location picked{};
+    pm::ui::HandTake take;
+    void record(){
+        if(!take.bpm){take.begin(120);return;}
+#ifdef _WIN32
+        auto home=std::getenv("USERPROFILE");
+#else
+        auto home=std::getenv("HOME");
+#endif
+        char path[2200];
+        if(!home||std::strlen(home)>2000){take.finish(nullptr);return;}
+        snprintf(path,sizeof path,"%s/.chispa",home);
+#ifdef _WIN32
+        _mkdir(path);
+#else
+        mkdir(path,0700);
+#endif
+        snprintf(path,sizeof path,"%s/.chispa/surface.mid",home);
+        take.finish(path);
+    }
+    void place(int d){
+        pending={{targets[d].rest},d,0,0};sendTouch=true;
+        take.add(pending,0,false);
+        rebuild();
+    }
+    void strike(int d,int art){
+        auto& target=targets[d];
+        pending={target.aim,d,art,target.velocity};sendTouch=true;
+        take.add(pending,first+8*d+art,false);
+        rebuild();
+    }
+    void aim(int d,int j,float v){
+        targets[d].set(j,v);
+        if(j>=4)place(d);else rebuild();
+    }
+    int locate(int x,int y){
+        picked={};
+        art::Mesh mesh;
+        mesh.capture=true;mesh.build(pose);
+        pm::ui::Hit hit{0,1,0,0};
+        auto& v=mesh.triangles;
+        for(size_t i=0;i+2<v.size();i+=3)
+            pm::ui::hitTriangle(v[i],v[i+1],v[i+2],x-viewport.cx(),viewport.cy()-y,i,hit);
+        pulso::art::detail::ContactPoint p;
+        int part=hit.depth<1?mesh.locate(hit.first,hit.u,hit.v,p):-1;
+        if(part<0)return -1;
+        auto encode=[&](float q){return xy::byte(p.area==1?64+q*(q<0?64:63):127*q);};
+        picked={xy::Area(p.area),encode(p.x),encode(p.y)};
+        return mesh.articulation(hit.first);
+    }
     Patch values=defaults;
     Routes routes{};
     pm::ui::Entry input;
@@ -67,7 +148,10 @@ public:
     bool picking=false;
     float get(int i)const{return i>=mapStart?float(routes[i-mapStart]):values[i];}
     template<class Write>void type(unsigned key,Write write){
-        input.key(key,[&](int i,float v){write(i,clean(i,v));},[&](int i,int cc){
+        input.key(key,[&](int i,float v){
+            if(i>=entry)aim(padControl.part,i-entry,v);
+            else write(i,clean(i,v));
+        },[&](int i,int cc){
             if(cc>=0)for(int j=0;j<Body;++j)if(j!=i&&routes[j]==cc+1)write(mapStart+j,0);
             write(mapStart+i,cc+1);
         });
@@ -123,6 +207,12 @@ public:
     void feedback(unsigned i,float v) {
         if (i>=total) return;
         v=clean(i,v);
+        if(i>=pointMeter){
+            auto point=xy::Location::unpack(unsigned(v));
+            auto& field=i>=restMeter?targets[i-restMeter].rest:targets[i-pointMeter].last;
+            if(field!=point){field=point;rebuild();}
+            return;
+        }
         if(i>=mapStart){
             if(routes[i-mapStart]==int(v))return;
             routes[i-mapStart]=int(v);
@@ -158,7 +248,7 @@ public:
     void blur() {
         input.cancel();
         for (bool& k: held) k=false;
-        cancelPiano();drag=pressed=-1; rotating=false; dirty=true;
+        cancelPiano();padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
     }
     int surface(int x,int y) const {
         for (int i=0; i<16; ++i) if (pad(i).contains(x,y)) return i;
@@ -166,7 +256,10 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
-        if (rotating) {
+        if(padControl.drag>=0){
+            int j=padControl.drag;
+            aim(padControl.part,j,padControl.turn.value(y,Surface::low(j),127));
+        }else if (rotating) {
             if (pressed<0 || std::abs(x-initialX)+std::abs(y-initialY)>4) {
                 pressed=-1;
                 pose.yaw=std::remainder(startYaw+.009f*(x-initialX),6.2831853f);
@@ -199,12 +292,45 @@ public:
             int n=int(std::find(presetOrder,presetOrder+6,preset)-presetOrder);
             load(presetOrder[(n+(x<pm::ui::profileName.x?5:1))%6],write);return -1;
         }
-        for(int j=0;j<2;++j)if(strip.cell(j).contains(x,y)){select(j,first);return -1;}
+        for(int j=0;j<2;++j)if(strip.cell(j).contains(x,y)){select(j,first);rebuild();return -1;}
+        if(surfaceButton.contains(x,y)){
+            surfaceMode=!surfaceMode;
+            if(surfaceMode)pose.threeD=true;
+            rebuild();return -1;
+        }
+        if(surfaceMode){
+            auto& t=targets[selected];
+            if(Pad::frame.contains(x,y)){
+                if(padControl.press(x,y,right,input,entry,selected,t)){rebuild();return -1;}
+                for(int j=0;j<3;j++)if(Pad::area(j).contains(x,y)){
+                    t.aim.point.face=xy::Area(j+1);t.placing=false;
+                    pose.pitch=j==0?1.13f:j==1?.48f:.17f;pose.yaw=0;pose.zoom=1;
+                    rebuild();
+                }
+                if(Pad::fire.contains(x,y))strike(selected,right?Muted:Open);
+                return -1;
+            }
+            if(recordButton.contains(x,y))record();
+            if(placeButton.contains(x,y)){
+                if(right){t.placing=false;t.rest={};place(selected);}
+                else t.placing=!t.placing;
+            }
+            for(int j=0;j<2;j++){
+                auto dial=restDial(j);
+                if(!dial.contains(x,y))continue;
+                padControl.part=selected;
+                if(!dial.start(input,entry+4+j,x,y)){
+                    if(right)aim(selected,4+j,64);
+                    else{padControl.drag=4+j;padControl.turn={y,float(t.value(4+j))};}
+                }
+                return -1;
+            }
+        }
         for (int i=0;i<int(std::size(views));++i) {
             if (i && !pose.threeD) break;
             if (!views[i].contains(x,y)) continue;
             switch(i) {
-            case 0: pose.threeD=!pose.threeD; break;
+            case 0: pose.threeD=!pose.threeD;surfaceMode=false;break;
             case 1: pose.sticks=!pose.sticks; break;
             case 2: pose.vibrate=!pose.vibrate; break;
             case 3: pose.zoom=std::max(.6f,pose.zoom-.1f); break;
@@ -219,7 +345,7 @@ public:
             rotating=true;
             initialX=x; initialY=y;
             startYaw=pose.yaw; startPitch=pose.pitch;
-            pressed=surface(x,y);
+            pressed=locate(x,y);
             if (right && pressed>=0) pressed=pressed/strokes*strokes+Muted;
             return -1;
         }
@@ -231,14 +357,14 @@ public:
         for(int i=0;i<Body;++i){
             auto r=control(i);
             if(!r.contains(x,y))continue;
-            if(i<8)selected=i/4;
+            if(i<8){selected=i/4;rebuild();}
             if(r.start(input,i,x,y,units(i)))return -1;
             if(right){write(i,defaults[i]);return -1;}
             drag=i;
             turn={y,values[i]};
             return -1;
         }
-        if(stepStroke(x,y))return -1;
+        if(!surfaceMode&&stepStroke(x,y))return -1;
         if(beginPiano(x,y)){
             return -1;
         }
@@ -250,8 +376,20 @@ public:
     int up(int x,int y) {
         int note=endPiano(x,y);
         if (rotating && pressed>=0 && std::abs(x-initialX)+std::abs(y-initialY)<=4)
-            note=first+pressed;
-        drag=pressed=-1; rotating=false; dirty=true;
+        {
+            int d=pressed/strokes;
+            if(surfaceMode&&targets[selected].placing){
+                if(picked.face==xy::head){
+                    selected=d;targets[d].rest=picked;place(d);
+                }
+            }else{
+                selected=d;surfaceMode=true;
+                targets[d].aim.point=picked;
+                strike(d,pressed%strokes);
+                note=first+pressed;
+            }
+        }
+        padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
         return note==stop || action(note)>=0 ? note : -1;
     }
 };

@@ -9,6 +9,9 @@ class Chispa final : public Plugin {
     pm::midi::EventOrder<MidiEvent> midi;
 public:
     Chispa(): Plugin(total,0,0) {}
+    void setState(const char* key,const char* value) override {
+        engine.input.submit(key,value,maxSlots,strokes);
+    }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
     const char* getMaker() const override { return "Pulso"; }
     const char* getLicense() const override { return "MIT"; }
@@ -26,6 +29,14 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=pointMeter){
+            char label[48];
+            snprintf(label,sizeof label,"%s_%u",i<restMeter?"target":"damper",i);
+            p.name=p.symbol=label;
+            p.hints=kParameterIsOutput|kParameterIsHidden;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=49152;
+            return;
+        }
         if(i>=mapStart){
             const auto& target=specs[i-mapStart];
             char name[64],symbol[64];

@@ -18,7 +18,7 @@ namespace {
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
-    std::atomic<float> controls[total]{}, hits[2]{};
+    std::atomic<float> controls[total]{}, hits[2]{},points[4]{};
     std::atomic<unsigned> read{0},write{0},silence{0};
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
@@ -38,7 +38,7 @@ struct Audio {
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
         for (int i=0; i<count; ++i) a.engine.set(i,a.controls[i].load());
-        for(int i=mapStart;i<total;++i)a.engine.set(i,a.controls[i].load());
+        for(int i=mapStart;i<pointMeter;++i)a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
@@ -52,6 +52,7 @@ struct Audio {
             n=0;
             for (int i=0; i<frames; ++i) { *dst++=l[i]; *dst++=r[i]; }
         }
+        for(int i=0;i<4;++i)a.points[i]=a.engine.get(pointMeter+i);
         for (int i=0; i<2; ++i) a.hits[i]=a.engine.get(count+i);
     }
 };
@@ -116,7 +117,10 @@ int main(int argc,char** argv) {
             case SDL_MOUSEBUTTONDOWN:
                 audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write));
                 break;
-            case SDL_MOUSEBUTTONUP: audio->play(p.up(x(e.button.x),y(e.button.y))); break;
+            case SDL_MOUSEBUTTONUP:{
+                int note=p.up(x(e.button.x),y(e.button.y));
+                if(!p.sendTouch)audio->play(note);
+                break;}
             case SDL_MOUSEMOTION: p.move(x(e.motion.x),y(e.motion.y),write); break;
             case SDL_MOUSEWHEEL: {
                 int mx,my;
@@ -125,7 +129,9 @@ int main(int argc,char** argv) {
                 break;
             }
             }
+            if(p.sendTouch){audio->engine.input.auditions.push(p.pending);p.sendTouch=false;}
         }
+        for(int i=0;i<4;++i)p.feedback(pointMeter+i,audio->points[i].load());
         for (unsigned i=0; i<2; ++i) p.feedback(count+i,audio->hits[i].load());
         if (p.dirty) {
             screen=SDL_GetWindowSurface(window);

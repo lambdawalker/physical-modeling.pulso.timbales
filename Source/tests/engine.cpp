@@ -67,6 +67,24 @@ void sound() {
     }
     auto aim=bounce({hit(0,36),cc(0,20)},dry);
     assert(aim==bounce({cc(0,20),hit(0,36)},dry) && difference(a,aim)>.1);
+    // Positions belong to the playing channel and are sampled at impact.
+    auto positioned=[&](uint8_t area,uint8_t x,uint8_t y){
+        return bounce({cc(0,104,area),cc(0,102,x),cc(0,103,y),hit(0,36)},dry);
+    };
+    for(uint8_t area:{0,64,127}){
+        auto ref=positioned(area,37,53);
+        assert(difference(ref,positioned(area,72,53))>.01);
+        assert(difference(ref,positioned(area,37,104))>.01);
+        assert(ref==bounce({hit(0,36),cc(0,104,area),cc(0,102,37),cc(0,103,53),
+                            cc(111,102,100)},dry,48000,32));
+    }
+    assert(a==bounce({{0,3,{0xb0,104,127}},hit(0,36)},dry));
+    assert(a==bounce({cc(0,104,127),cc(0,121),hit(0,36)},dry));
+    assert(aim==bounce({cc(0,104,127),cc(0,20),hit(0,36)},dry));
+    auto damped=[&](uint8_t x){
+        return bounce({hit(0,36),{950,3,{0xb0,106,x}},cc(950,1,73)},dry);
+    };
+    assert(difference(damped(64),damped(120))>.01);
     Score dense(513,hit(80,36,127));
     dense.push_back(hit(911,stop));
     auto stress=bounce(dense);

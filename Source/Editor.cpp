@@ -23,7 +23,13 @@ class Editor final : public UI {
         setParameterValue(i,v);
         if (panel.drag<0) finish();
     }
+    bool flush(){
+        if(!panel.sendTouch)return false;
+        char value[64];panel.pending.encode(value);
+        setState("surfaceStrike",value);panel.sendTouch=false;return true;
+    }
     bool play(int note) {
+        if(flush())return true;
         if (note<0) return false;
         if(action(note)>=0)panel.selected=action(note)/strokes;
         sendNote(0,note,108); sendNote(0,note,0);
@@ -38,7 +44,7 @@ class Editor final : public UI {
         if(panel.input.active()&&e.press){
             panel.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),
                        [this](int i,float v){write(i,v);});
-            repaint();return true;
+            flush();repaint();return true;
         }
         return play(panel.letter(e.key,e.press));
     }
@@ -53,7 +59,7 @@ class Editor final : public UI {
     bool onMotion(const MotionEvent& e) override {
         panel.move(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
                    [this](int i,float v){write(i,v);});
-        return panel.drag>=0 || panel.scrolling || panel.movingCamera();
+        flush();return panel.padControl.drag>=0 || panel.drag>=0 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
         return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),

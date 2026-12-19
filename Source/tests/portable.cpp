@@ -53,6 +53,22 @@ int main(int argc,char** argv) {
         }
     }
     auto edit=[](int,float){};
+    panel.down(206,230,false,edit);
+    assert(panel.up(206,230)==first+Center);
+    assert(panel.surfaceMode && panel.sendTouch && panel.pending.aim.point.face==xy::head);
+    panel.sendTouch=false;
+    panel.down(placeButton.cx(),placeButton.cy(),false,edit);
+    panel.down(206,230,false,edit);
+    assert(panel.up(206,230)<0 && panel.sendTouch && !panel.pending.velocity);
+    for(int i=0;i<3;i++){
+        panel.sendTouch=false;
+        panel.down(Pad::area(i).cx(),Pad::area(i).cy(),false,edit);
+        panel.down(Pad::fire.cx(),Pad::fire.cy(),false,edit);
+        assert(panel.sendTouch && panel.pending.aim.point.face==i+1);
+        panel.feedback(pointMeter,panel.pending.aim.point.pack());
+        assert(panel.targets[0].last==panel.pending.aim.point);
+        Draw(output,panel,{1120,800});
+    }
     panel.down(views[0].cx(),views[0].cy(),false,edit);
     assert(!panel.pose.threeD);
     Draw(output,panel,{1120,800},true);
