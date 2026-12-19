@@ -123,6 +123,8 @@ Click the drawn head, lip, hoop face or shell. Right-click the drum for a muted 
 
 ## Downloads and installation
 
+[Download Chispa 1.1.0](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases/tag/v1.1.0) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+
 Open a [successful Actions run](https://github.com/lambdawalker/physical-modeling.pulso.timbales/actions/workflows/release.yml) and pick the package for your system. GitHub may require sign-in for workflow artifacts. Tagged builds are published to [Releases](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases).
 
 | System | Package | How to use it |
