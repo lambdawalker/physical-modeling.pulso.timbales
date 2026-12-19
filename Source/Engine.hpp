@@ -8,6 +8,10 @@
 namespace chispa {
 using Buses = pm::audio::Outputs<maxSlots>;
 class Engine {
+    pm::dsp::LiveDepths<Depths> depths;
+    pm::dsp::Offsets<Depths,count> offset[2];
+    double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
+
     Drum drums[maxSlots];
     pm::dsp::Room room;
     std::array<double,count> current{};
@@ -17,6 +21,7 @@ class Engine {
     float hits[maxSlots]{};
 
     void resetSound() {
+        for(int d=0;d<2;++d)offset[d].reset(d);
         for (int d=0; d<maxSlots; ++d) {
             drums[d].prepare(rate,d);
             hits[d]=0;
@@ -26,13 +31,22 @@ class Engine {
         clock=0;
     }
     void strike(int d,int stroke,int value,contact::Location point={}) {
+        auto& offsets=offset[d];
+        if(stroke!=Choke){
+            offsets.begin(patch,specs,depths.active);
+            value=offsets.rng.midi(value,depths.active[depthId(Velocity)],1);
+            if(point.face){
+                point.x=offsets.rng.midi(point.x,depths.active[depthId(TargetX)]);
+                point.y=offsets.rng.midi(point.y,depths.active[depthId(TargetY)]);
+            }
+        }
         const bool mutedContact=stroke==Muted&&point.face;
         if(stroke!=Choke&&point.face){
             if(point.face==contact::shell)stroke=Cascara;
             else if(point.face==contact::rim)stroke=point.y>=102?Rimshot:Rim;
             else if(stroke==Rim||stroke==Cascara)stroke=Open;
         }
-        double r=drums[d].strike(stroke,value/127.,patch[Hardness]*.01,
+        double r=drums[d].strike(stroke,value/127.,offsets.read(Hardness,patch[Hardness],specs)*.01,
             aim<0 ? patch[Position]*.01 : aim,patch[Scatter]*.01,point,mutedContact);
         hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|stroke);
     }
@@ -41,6 +55,7 @@ class Engine {
         int status=data[0]&240, key=data[1], value=data[2];
         if (key>127 || value>127) return;
         if (status==0xb0) {
+            if(depths.control(key,value))return;
             if(key<120){
                 for(int j=0;j<Body;++j)if(routes[j]==key+1){
                     auto s=specs[j];
@@ -84,6 +99,7 @@ public:
     Routes routes{};
     std::array<bool,Body> changed{};
     float get(unsigned i) const {
+        if(i>=depthStart)return i<total?depths.patch[i]:0;
         if(i>=total)return 0;
         if(i>=restMeter)return float(drums[i-restMeter].rest.pack());
         if(i>=pointMeter)return float(drums[i-pointMeter].last.pack());
@@ -91,6 +107,7 @@ public:
         return i<count ? patch[i] : hits[i-count];
     }
     void set(unsigned i, float value) {
+        if(i>=depthStart){depths.set(i,value);return;}
         if(i>=mapStart && i<pointMeter){
             int code=int(clean(i,value));
             if(routes[i-mapStart]!=code){
@@ -104,7 +121,7 @@ public:
         patch[i]=clean(i,value);
         if (i==Position) aim=-1;
     }
-    void activate() { rate=0; }
+    void activate() { depths.reset();rate=0; }
     template<class Midi>
     void render(float** outputs, unsigned frames, const Midi* events, unsigned size,
                 double sr, bool multi=false) {
@@ -125,7 +142,7 @@ public:
             // Tune before excitement, including the first hit of a session.
             auto tune=[&] {
                 for (int d=0; d<maxSlots; ++d)
-                    drums[d].tune(current[4*d],current[4*d+1],int(patch[Body]));
+                    drums[d].tune(live(d,4*d),live(d,4*d+1),int(patch[Body]));
             };
             if ((clock++&15)==0) tune();
             if(!i)input.auditions.drain([&](const contact::Touch& tap){
@@ -143,9 +160,9 @@ public:
             }
             double l=0,r=0,send=0;
             for (int d=0; d<maxSlots; ++d) {
-                double x=drums[d].tick(std::max(wheel,current[Pressure]*.01), current[Shell]*.01)
-                         *current[4*d+2]*.0046;
-                double pan=current[4*d+3]*.01;
+                double x=drums[d].tick(std::max(wheel,live(d,Pressure)*.01), live(d,Shell)*.01)
+                         *live(d,4*d+2)*.0046;
+                double pan=live(d,4*d+3)*.01;
                 double a=x*std::sqrt(.5-.5*pan), b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if (multi) {

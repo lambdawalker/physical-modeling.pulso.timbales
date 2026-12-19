@@ -32,7 +32,7 @@ class Editor final : public UI {
         if(flush())return true;
         if (note<0) return false;
         if(action(note)>=0)panel.selected=action(note)/strokes;
-        sendNote(0,note,108); sendNote(0,note,0);
+        sendNote(0,note,panel.targets[panel.selected].velocity); sendNote(0,note,0);
         return true;
     }
     void parameterChanged(uint32_t i,float v) override { panel.feedback(i,v); }
@@ -59,7 +59,7 @@ class Editor final : public UI {
     bool onMotion(const MotionEvent& e) override {
         panel.move(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
                    [this](int i,float v){write(i,v);});
-        flush();return panel.padControl.drag>=0 || panel.drag>=0 || panel.scrolling || panel.movingCamera();
+        flush();return panel.padControl.drag>=0 || panel.drag!=-1 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
         return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),

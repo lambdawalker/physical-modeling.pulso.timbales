@@ -25,20 +25,20 @@ struct Audio {
     Audio() {
         for (int i=0; i<count; ++i) controls[i]=defaults[i];
     }
-    void play(int note) {
+    void play(int note,const Panel& panel) {
         if (note<0) return;
         auto cursor=write.load();
         if (cursor-read.load()==capacity) {
             if (note==stop) silence=1;
             return;
         }
-        queue[cursor%capacity]={0,3,{0x90,uint8_t(note),108}};
+        queue[cursor%capacity]={0,3,{0x90,uint8_t(note),uint8_t(action(note)<0?108:panel.targets[action(note)/strokes].velocity)}};
         write=cursor+1;
     }
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
         for (int i=0; i<count; ++i) a.engine.set(i,a.controls[i].load());
-        for(int i=mapStart;i<pointMeter;++i)a.engine.set(i,a.controls[i].load());
+        for(int i=mapStart;i<total;++i)if(i<pointMeter||i>=depthStart)a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
@@ -88,7 +88,7 @@ int main(int argc,char** argv) {
     };
     SDL_PauseAudioDevice(device,0);
     Uint32 start=SDL_GetTicks();
-    if (test) audio->play(p.letter('q',true));
+    if (test) audio->play(p.letter('q',true),p);
     bool running=true;
     while (running) {
         SDL_Surface* screen=SDL_GetWindowSurface(window);
@@ -112,14 +112,14 @@ int main(int argc,char** argv) {
                     break;
                 }
                 if (!e.key.repeat && !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))
-                    audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN));
+                    audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN),p);
                 break;
             case SDL_MOUSEBUTTONDOWN:
-                audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write));
+                audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write),p);
                 break;
             case SDL_MOUSEBUTTONUP:{
                 int note=p.up(x(e.button.x),y(e.button.y));
-                if(!p.sendTouch)audio->play(note);
+                if(!p.sendTouch)audio->play(note,p);
                 break;}
             case SDL_MOUSEMOTION: p.move(x(e.motion.x),y(e.motion.y),write); break;
             case SDL_MOUSEWHEEL: {

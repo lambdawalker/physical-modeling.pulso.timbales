@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <pm/dsp/performance.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -24,8 +25,13 @@ enum ParameterId {
     Hardness, Position, Scatter, Pressure, Shell, Room, Master, Body, count,
     LowHit = count, HighHit,
     // Append hidden CC assignments after both original output meters.
-    mapStart, pointMeter=mapStart+Body, restMeter=pointMeter+maxSlots, total=restMeter+maxSlots
+    mapStart, pointMeter=mapStart+Body, restMeter=pointMeter+maxSlots, depthStart=restMeter+maxSlots
 };
+enum {TargetX=depthStart,TargetY,Velocity};
+using Depths=pm::dsp::DepthBank<depthStart,1,LowTune,LowDecay,LowLevel,LowPan,HighTune,HighDecay,HighLevel,HighPan,Hardness,Pressure,Shell,TargetX,TargetY,Velocity>;
+constexpr int total=Depths::end;
+constexpr int depthId(int i){return i==Position?int(Scatter):Depths::id(i);}
+
 // Stored IDs follow release order, independent of button order.
 enum Pair { Large, Mini, Compact, Standard, Deep };
 struct ShellPair {
@@ -79,6 +85,7 @@ constexpr Patch defaults = [] {
     return p;
 }();
 inline float clean(int i, float v) {
+    if(i>=depthStart)return Depths::clean(i,v);
     if(i>=pointMeter)return std::isfinite(v)?std::clamp(std::round(v),0.f,49152.f):0;
     if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s = specs[i];

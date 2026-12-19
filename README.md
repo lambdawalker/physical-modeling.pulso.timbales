@@ -12,7 +12,9 @@ Click the name in the top bar to load a complete pair or step through the preset
 
 Drag a knob up or down. Click its number once to type in the displayed unit. Press **Enter** to apply or **Esc** to cancel. A dim **CC --** is unassigned. Click any CC badge, type a controller number from 0 to 119 and press **Enter**. Press **Delete** while editing a badge to clear its override and restore any available factory mapping. The VST3 receives MIDI CCs from the host. The standalone accepts mouse and computer keyboard input.
 
-The teal knob varies strike position on each hit. A depth of 25% allows a change of up to a quarter of the full range in either direction. On a 0–100 scale, 60 can become 35–85 and 95 can become 70–100. At 0% the value stays fixed. At 100% the whole range is available. Click the vertical switch to bypass variation or restore its last depth. Up is on and down is off. Existing projects keep their parameter values. Nonzero variation may sound wider than in earlier versions.
+Drag the amber center up or down to change a value. Drag the teal outer ring to change its variation, or click either number to type. At 0% the ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35 to 85. The engine picks a new value for each strike or movement and leaves the knob at its base setting.
+
+Use Gesture, Position, Stick hardness and Pressure to the left of the piano. In Surface mode you get Gesture, X, Y and Pressure. Adjust velocity and the two drum decays in the main panel.
 
 ## Play
 
@@ -35,7 +37,7 @@ Start with **Q** or MIDI **36**. Listen to the free ring. Tap **T** on the shell
 
 ## Strike surfaces
 
-Click either 3D drum or turn on **Surface**. Select **Head**, **Rim** or **Shell**, then adjust X, Y and Velocity beside the piano and press **Strike**. Each drum remembers its own target. Teal marks the target, amber the impact. Click **Surface** again for the original articulation controls.
+Click either 3D drum or turn on **Surface**. Select **Head**, **Rim** or **Shell**, then adjust X and Y beside the piano and press **Strike**. Each drum remembers its own target. Teal marks the target, amber the impact. Click **Surface** again for the original articulation controls.
 
 | CC104 | Area | X · CC102 | Y · CC103 |
 |---|---|---|---|
