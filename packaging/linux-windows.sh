@@ -41,4 +41,4 @@ for license in Source/DPF/LICENSE Source/DPF/dgl/src/pugl-upstream/COPYING Sourc
   cat "$license" >> "$notices"
 done
 dpkg-deb --root-owner-group --build "$root" "dist/Chispa-${v}-Linux-amd64.deb"
-python3 -m zipfile -c "dist/Chispa-$v-Linux-VST3.zip" bin/{Chispa,ChispaMulti}.vst3 "$notices" Source/standalone/PLAY.txt
+uv run -m zipfile -c "dist/Chispa-$v-Linux-VST3.zip" bin/{Chispa,ChispaMulti}.vst3 "$notices" Source/standalone/PLAY.txt

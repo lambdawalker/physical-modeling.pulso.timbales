@@ -137,6 +137,8 @@ Select a VST3 directory your host scans, then rescan. The macOS builds are ad-ho
 
 ## Build from source
 
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) for the Python tools. Run scripts with `uv run`. The first run can download the interpreter and dependencies declared in each script.
+
 Use GNU Make, a C++20 compiler, pkg-config, X11 and Cairo development packages. Install SDL2 development headers for standalone. With the dependencies available locally the binaries run offline.
 
 ```sh
@@ -147,7 +149,7 @@ make -C Source -j4 MULTI=1 vst3
 Source/standalone/build.sh
 scripts/test.sh
 # Optional hosted checks with pedalboard, numpy and mido
-python3 Source/tests/host.py bin/Chispa.vst3
+uv run Source/tests/host.py bin/Chispa.vst3
 scripts/package.sh
 ```
 
