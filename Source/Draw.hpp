@@ -275,7 +275,7 @@ class Draw {
     }
     void controls(){
         static constexpr const char* names[]={"Tuning","Decay","Level","Pan","Hardness",
-            "Position","Variation","Pressure","Shell pickup","Room send","Output"};
+            "Position","Humanize","Pressure","Shell pickup","Room send","Output"};
         g.frame({660,74,444,436},theme::surface,11);
         for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
         for(int d=0;d<2;++d){
@@ -284,13 +284,20 @@ class Draw {
             text(674,y+18,d?"MACH":"HEM",12,d==panel.selected?mint:muted,0,true);
         }
         for(int i=0;i<Body;++i){
+            if(i==Scatter)continue;
+            int var=depthId(i);
+            if(var>=0)control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
             auto dial=control(i);
             auto s=specs[i];
             text(dial.knob.cx(),dial.cc.y-5,names[i<8?i%4:i-4],12,ink,1,true);
             dial.paint(g,panel.input,i,panel.values[i],s.lo,s.hi,units(i),controller(panel.routes,i),
-                       i==Scatter?mint:amber);
+                       amber);
         }
-        pm::ui::paintSwitch(g,variationSwitch,panel.values[Scatter]>0);
+        auto velocity=velocityDial();
+        int id=depthId(Velocity);
+        text(velocity.knob.cx(),velocity.knob.y-23,"Velocity",12,ink,1,true);
+        velocity.paint(g,panel.input,Panel::entry+2,panel.targets[panel.selected].velocity,1,127,{});
+        velocityDial(true).paint(g,panel.input,id,panel.get(id),0,100,{"%"},panel.depthCC(id));
         const int x=1045;
         bool cc=panel.input.active()&&panel.input.kind==pm::ui::Entry::Controller;
         text(x,427,cc?"CC 0 - 119":"VALUE",12,amber,1,true);
@@ -312,8 +319,19 @@ class Draw {
             text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
         }
         int current=panel.padIndex();
-        if(panel.surfaceMode)panel.padControl.paint(g,panel.input,Panel::entry,panel.targets[panel.selected]);
-        else panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])));
+        if(panel.surfaceMode){
+            panel.padControl.paint(g,panel.targets[panel.selected]);
+            panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected));
+            panel.gesture(g,current%8,strokes,strokeNames[current%8]);
+        }
+        else panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])),current%8,strokes);
+        const char* labels[]={"Position","Stick","Pressure"};
+        for(int j=panel.surfaceMode?3:1;j<4;++j){
+            int i=panel.quick(j),var=depthId(i);
+            if(var<0)continue;
+            panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
+                              units(i),var,panel.get(var));
+        }
         panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
             constexpr const char* symbols[]={"O","C","E","RS","Ca","R","M","X"};
             int k=action(n);
@@ -321,8 +339,8 @@ class Draw {
             if(k<0)return {n,0,nullptr,false,true};
             const auto& f=panel.flashes[k/8];
             char key=n==first+k?char(std::toupper(keys[k])):0;
-            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.stroke()==k%8,k/8==panel.selected};
-        });
+            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.stroke()==k%8,k/8==panel.selected,k/8};
+        },panel.book(),panel.keyEditor.note,panel.selected);
     }
     void header(bool multi){
         pm::ui::brand(g,"CHISPA",presetNames[panel.preset]);
@@ -355,7 +373,13 @@ public:
         cairo_translate(c,view.x(),view.y()); cairo_scale(c,view.scale(),view.scale());
         cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);
 #endif
-        if(!panel.picking){stage();controls();}
+        if(!panel.picking){
+            stage();
+            if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
+            else if(panel.surfaceMode&&panel.pointPad.open)
+                panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected),true);
+            else controls();
+        }
         triggers();header(multi);
 #ifndef CHISPA_PORTABLE_UI
         cairo_restore(c);

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <pm/play/execution.hpp>
+#include <pm/dsp/performance.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 
 namespace chispa {
+// Editor commands never consume a playable MIDI note.
+constexpr int uiStop=256;
 constexpr int maxSlots = 2;
 enum Stroke { Open, Center, Edge, Rimshot, Cascara, Rim, Muted, Choke, strokes };
 constexpr const char* strokeNames[] = {
@@ -24,8 +28,15 @@ enum ParameterId {
     Hardness, Position, Scatter, Pressure, Shell, Room, Master, Body, count,
     LowHit = count, HighHit,
     // Append hidden CC assignments after both original output meters.
-    mapStart, pointMeter=mapStart+Body, restMeter=pointMeter+maxSlots, total=restMeter+maxSlots
+    mapStart, pointMeter=mapStart+Body, restMeter=pointMeter+maxSlots, depthStart=restMeter+maxSlots
 };
+enum {TargetX=depthStart,TargetY,Velocity};
+using Depths=pm::dsp::DepthBank<depthStart,1,LowTune,LowDecay,LowLevel,LowPan,HighTune,HighDecay,HighLevel,HighPan,Hardness,Pressure,Shell,TargetX,TargetY,Velocity>;
+constexpr int pointShape=Depths::end;
+using Executions=pm::play::Library<pm::play::Chispa,pointShape+1>;
+constexpr int total=Executions::end;
+constexpr int depthId(int i){return i==Position?int(Scatter):Depths::id(i);}
+
 // Stored IDs follow release order, independent of button order.
 enum Pair { Large, Mini, Compact, Standard, Deep };
 struct ShellPair {
@@ -79,6 +90,9 @@ constexpr Patch defaults = [] {
     return p;
 }();
 inline float clean(int i, float v) {
+    if(i>=Executions::first)return i<total?Executions::clean(i,v):0;
+    if(i==pointShape)return std::isfinite(v)?std::clamp(std::round(v),0.f,1.f):0;
+    if(i>=depthStart)return Depths::clean(i,v);
     if(i>=pointMeter)return std::isfinite(v)?std::clamp(std::round(v),0.f,49152.f):0;
     if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s = specs[i];

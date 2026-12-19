@@ -1,5 +1,16 @@
 Chispa 1.0.0 — Pulso timbales
 
+Execution profiles
+Click the small rectangle above any key to choose its destination and
+execution. Match the key tip to the selector color. Click the key to play.
+Studio starts live. Rock, Cha-cha, Salsa and Timba suggest assignments
+for C2–B2 (MIDI 36–47). Copy before editing a single key independently.
+Default restores the key. Reset twice restores a shared execution.
+On Position, set the offset and the two radii. Zero disables variation.
+Switches use CC102/103 for distance and CC112/113 at 64 or higher
+for negative movement. Bipolar centers CC102/103 at 64. Separate
+subtracts CC112/113 from CC102/103. CC121 clears movement.
+
 Click the name in the top bar to load a complete pair or step through the
 presets with the arrows. Both numbered slots show the pair's abbreviation.
 Click a slot to bring that drum's notes into view. The piano shows note
@@ -12,11 +23,29 @@ Delete while editing a badge to clear its override and restore any available
 factory mapping. The VST3 receives MIDI CCs from the host. The standalone
 accepts mouse and computer keyboard input.
 
-The teal knob varies strike position on each hit. A depth of 25% allows a
-change of up to a quarter of the full range in either direction. On a 0-100
-scale, 60 can become 35-85 and 95 can become 70-100. At 0% the value stays
-fixed. At 100% the whole range is available. The small switch bypasses and
-restores the depth.
+Use Gesture, Position, Stick hardness and Pressure to the left of the piano. In
+Surface mode you get Gesture, X, Y and Pressure. Adjust velocity and the
+two drum decays in the main panel.
+
+Drag the amber center up or down to change a value. Drag the teal outer
+ring to change its variation, or click either number to type. At 0% the
+ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35
+to 85. The engine picks a new value for each strike or movement and leaves
+the knob at its base setting.
+
+SURFACE POINT
+
+Open Surface and drag the amber point beside the piano. Click X or Y to
+type a coordinate. The arrow opens a larger view with separate sliders for
+X and Y variation. Click either teal percentage to type it or its badge to
+assign a controller. Right-click the pad to center it. Right-click a
+slider to reset that axis.
+
+Choose the ellipse for a rounded area or the rectangle for independent X
+and Y movement. The teal area stays
+within the current surface. Set one slider to zero to move along a line,
+or both to zero to repeat the same target. Press Strike to hear the point.
+MIDI notes use the incoming coordinates for their channel.
 
 Choose Large and play T T Q T / U T A F as even eighth notes.
 Compare the sharp steel shell with the head and the two-surface rimshot.
@@ -46,7 +75,7 @@ CC120 and CC123 stop both drums and clear the room.
 https://github.com/lambdawalker/physical-modeling.pulso.timbales
 
 Click a 3D drum or choose Surface. Pick Head, Rim or Shell and adjust X, Y
-and Velocity beside the piano. Strike plays the selected point. Place damper
+beside the piano. Strike plays the selected point. Place damper
 lets you position the resting hand without a hit. Turn up Pressure to hear
 the difference. Right-click Place damper to clear. Record MIDI and Stop &
 save write surface gestures to ~/.chispa/surface.mid, replacing the last take.

@@ -136,7 +136,7 @@ void editor() {
             auto k=p.keyboard().keys[36+n].rect;
             assert(p.noteAt(x(k.cx()),y(k.y+k.h-8))==36+n);
         }
-        auto next=pm::ui::Piano::step(1),play=pm::ui::Piano::fire;
+        auto next=pm::ui::dockArrow(1),play=pm::ui::dockName;
         assert(p.down(x(next.cx()),y(next.cy()),false,write)<0);
         assert(p.down(x(play.cx()),y(play.cy()),false,write)==first+Center);
         auto thumb=p.keyboard().thumb();
@@ -188,11 +188,11 @@ void editor() {
         }
         for (int i=0;i<Body;++i) {
             auto r=control(i).knob;
-            p.down(x(r.cx()),y(r.cy()),false,write);
+            p.down(x(r.cx()+(i==Scatter?22:0)),y(r.cy()),false,write);
             p.move(0,r.cy()+200,write); assert(p.values[i]==specs[i].lo);
             p.move(0,r.cy()-200,write); assert(p.values[i]==specs[i].hi);
             p.up(0,0);
-            p.down(x(r.cx()),y(r.cy()),true,write); assert(p.values[i]==defaults[i]);
+            p.down(x(r.cx()+(i==Scatter?22:0)),y(r.cy()),true,write); assert(p.values[i]==(i==Scatter?0:defaults[i]));
         }
         auto enter=[&](Rect r,const char* value){
             p.down(x(r.cx()),y(r.cy()),false,write);
@@ -200,10 +200,19 @@ void editor() {
             while(*value)p.type(*value++,write);
             p.type(13,write);assert(!p.input.active());
         };
+        enter(pm::ui::dockDial(3,true).value,"23");
+        assert(p.get(depthId(Pressure))==23&&p.get(Pressure)==defaults[Pressure]);
+        enter(velocityDial().value,"112");
+        assert(p.targets[p.selected].velocity==112);
+        enter(velocityDial(true).value,"12");assert(p.get(depthId(Velocity))==12);
+        p.surfaceMode=true;
+        enter(pm::ui::PointPad::number(0),"93");
+        assert(p.targets[p.selected].value(0)==93);
+        p.surfaceMode=false;
         enter(control(Master).value,"-6.5");assert(p.values[Master]==-6.5f);
         enter(control(Scatter).value,"25");assert(p.values[Scatter]==25);
-        p.down(x(variationSwitch.cx()),y(variationSwitch.cy()),false,write);assert(!p.values[Scatter]);
-        p.down(x(variationSwitch.cx()),y(variationSwitch.cy()),false,write);assert(p.values[Scatter]==25);
+        enter(control(Scatter).value,"0");assert(!p.values[Scatter]);
+        enter(control(Scatter).value,"25");assert(p.values[Scatter]==25);
         enter(control(Hardness).cc,"20");
         assert(controller(p.routes,Hardness)==20 && controller(p.routes,Position)==-1);
         auto badge=control(Hardness).cc;
@@ -230,6 +239,26 @@ void performance() {
                busy?"dense":"idle",elapsed*25,sizeof(Engine),sum);
     }
 }
+static void executionKeys(){
+    Engine e;
+    pm::play::Route destination{1,0};
+    int mapped=Executions::first+pm::play::Book::keys+126;
+    e.set(mapped,destination.code());
+    assert(e.get(mapped)==destination.code());
+    std::vector<float> l(16000),r(16000);float* pair[]={l.data(),r.data()};
+    auto event=hit(0,126);e.render(pair,16000,&event,1,48000);
+    double energy=0;
+    for(int i=0;i<16000;i++)energy+=l[i]*l[i]+r[i]*r[i];
+    assert(std::isfinite(energy)&&energy>0);
+    e.set(Executions::first+pm::play::Book::keys+stop,destination.code());
+    e.uiCommand.store(uiStop);
+    e.render(pair,16000,&event,0,48000);
+    for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);
+    e.set(mapped,1);e.activate();
+    e.render(pair,16000,&event,1,48000);
+    for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);
+}
 int main() {
+    executionKeys();
     sound(); editor(); performance();
 }

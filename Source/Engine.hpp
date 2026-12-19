@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <atomic>
 #include "Drum.hpp"
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
@@ -8,6 +9,14 @@
 namespace chispa {
 using Buses = pm::audio::Outputs<maxSlots>;
 class Engine {
+    int shape=0;
+    std::array<float,total> executionData{};
+    pm::play::Controls displacement;
+    pm::play::Book book()const{return Executions::book(executionData.data(),2);}
+    pm::dsp::LiveDepths<Depths> depths;
+    pm::dsp::Offsets<Depths,count> offset[2];
+    double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
+
     Drum drums[maxSlots];
     pm::dsp::Room room;
     std::array<double,count> current{};
@@ -17,6 +26,7 @@ class Engine {
     float hits[maxSlots]{};
 
     void resetSound() {
+        for(int d=0;d<2;++d)offset[d].reset(d);
         for (int d=0; d<maxSlots; ++d) {
             drums[d].prepare(rate,d);
             hits[d]=0;
@@ -25,14 +35,24 @@ class Engine {
         room.setup(rate,1);
         clock=0;
     }
-    void strike(int d,int stroke,int value,contact::Location point={}) {
+    void strike(int d,int stroke,int value,contact::Location point={},const pm::play::Profile* execution=nullptr) {
+        auto& offsets=offset[d];
+        if(stroke!=Choke){
+            offsets.begin(patch,specs,depths.active);
+            value=offsets.rng.midi(value,depths.active[depthId(Velocity)],1);
+            if(execution)offsets.delta[Pressure]=(*execution)[pm::play::Pressure]-patch[Pressure];
+            else if(point.face){
+                offsets.rng.point(point.x,point.y,depths.active[depthId(TargetX)],
+                                  depths.active[depthId(TargetY)],shape);
+            }
+        }
         const bool mutedContact=stroke==Muted&&point.face;
         if(stroke!=Choke&&point.face){
             if(point.face==contact::shell)stroke=Cascara;
             else if(point.face==contact::rim)stroke=point.y>=102?Rimshot:Rim;
             else if(stroke==Rim||stroke==Cascara)stroke=Open;
         }
-        double r=drums[d].strike(stroke,value/127.,patch[Hardness]*.01,
+        double r=drums[d].strike(stroke,value/127.,offsets.read(Hardness,patch[Hardness],specs)*.01,
             aim<0 ? patch[Position]*.01 : aim,patch[Scatter]*.01,point,mutedContact);
         hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|stroke);
     }
@@ -41,6 +61,8 @@ class Engine {
         int status=data[0]&240, key=data[1], value=data[2];
         if (key>127 || value>127) return;
         if (status==0xb0) {
+            displacement.receive(book().mode(),ch,key,value);
+            if(depths.control(key,value))return;
             if(key<120){
                 for(int j=0;j<Body;++j)if(routes[j]==key+1){
                     auto s=specs[j];
@@ -69,6 +91,13 @@ class Engine {
             }
         }
         if (status!=0x90 || !value) return;
+        auto route=book().route(key);
+        if(route.silent())return;
+        if(route.assigned()){
+            auto p=displacement.strike(book(),route,ch,offset[route.part].rng);
+            contact::Location location{contact::Area(1+p[pm::play::Face]),(unsigned char)p[pm::play::X],(unsigned char)p[pm::play::Y]};
+            strike(route.part,p[pm::play::Gesture],value,location,&p);return;
+        }
         if (key==stop) { resetSound(); return; }
         int n=action(key);
         if (n<0) return;
@@ -84,6 +113,9 @@ public:
     Routes routes{};
     std::array<bool,Body> changed{};
     float get(unsigned i) const {
+        if(i>=Executions::first)return i<total?executionData[i]:0;
+        if(i==pointShape)return float(shape);
+        if(i>=depthStart)return i<Depths::end?depths.patch[i]:0;
         if(i>=total)return 0;
         if(i>=restMeter)return float(drums[i-restMeter].rest.pack());
         if(i>=pointMeter)return float(drums[i-pointMeter].last.pack());
@@ -91,6 +123,9 @@ public:
         return i<count ? patch[i] : hits[i-count];
     }
     void set(unsigned i, float value) {
+        if(i>=Executions::first){if(i<total)executionData[i]=Executions::clean(i,value);return;}
+        if(i==pointShape){shape=int(clean(i,value));return;}
+        if(i>=depthStart){depths.set(i,value);return;}
         if(i>=mapStart && i<pointMeter){
             int code=int(clean(i,value));
             if(routes[i-mapStart]!=code){
@@ -104,7 +139,8 @@ public:
         patch[i]=clean(i,value);
         if (i==Position) aim=-1;
     }
-    void activate() { rate=0; }
+    std::atomic<unsigned> uiCommand{0};
+    void activate() {displacement.reset(); depths.reset();rate=0; }
     template<class Midi>
     void render(float** outputs, unsigned frames, const Midi* events, unsigned size,
                 double sr, bool multi=false) {
@@ -120,12 +156,13 @@ public:
             serial=0; wheel=0; aim=-1;input.reset();
             resetSound();
         }
+        if(uiCommand.exchange(0)==uiStop)resetSound();
         unsigned e=0;
         for (unsigned i=0; i<frames; ++i) {
             // Tune before excitement, including the first hit of a session.
             auto tune=[&] {
                 for (int d=0; d<maxSlots; ++d)
-                    drums[d].tune(current[4*d],current[4*d+1],int(patch[Body]));
+                    drums[d].tune(live(d,4*d),live(d,4*d+1),int(patch[Body]));
             };
             if ((clock++&15)==0) tune();
             if(!i)input.auditions.drain([&](const contact::Touch& tap){
@@ -143,9 +180,9 @@ public:
             }
             double l=0,r=0,send=0;
             for (int d=0; d<maxSlots; ++d) {
-                double x=drums[d].tick(std::max(wheel,current[Pressure]*.01), current[Shell]*.01)
-                         *current[4*d+2]*.0046;
-                double pan=current[4*d+3]*.01;
+                double x=drums[d].tick(std::max(wheel,live(d,Pressure)*.01), live(d,Shell)*.01)
+                         *live(d,4*d+2)*.0046;
+                double pan=live(d,4*d+3)*.01;
                 double a=x*std::sqrt(.5-.5*pan), b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if (multi) {

@@ -8,6 +8,7 @@
 #endif
 #include "../Engine.hpp"
 #include "../Draw.hpp"
+#include <pm/play/standalone.hpp>
 #include <SDL.h>
 #include <atomic>
 #include <memory>
@@ -25,25 +26,28 @@ struct Audio {
     Audio() {
         for (int i=0; i<count; ++i) controls[i]=defaults[i];
     }
-    void play(int note) {
+    void play(int note,const Panel& panel) {
         if (note<0) return;
+        if(note==uiStop){silence=1;return;}
         auto cursor=write.load();
         if (cursor-read.load()==capacity) {
             if (note==stop) silence=1;
             return;
         }
-        queue[cursor%capacity]={0,3,{0x90,uint8_t(note),108}};
+        auto route=panel.book().route(note);
+        int part=route.assigned()?route.part:action(note)<0?-1:action(note)/strokes;
+        queue[cursor%capacity]={0,3,{0x90,uint8_t(note),uint8_t(part<0?108:panel.targets[part].velocity)}};
         write=cursor+1;
     }
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
         for (int i=0; i<count; ++i) a.engine.set(i,a.controls[i].load());
-        for(int i=mapStart;i<pointMeter;++i)a.engine.set(i,a.controls[i].load());
+        for(int i=mapStart;i<total;++i)if(i<pointMeter||i>=depthStart)a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
         a.read=end;
-        if (a.silence.exchange(0)) { n=1; events[0]={0,3,{0x90,stop,108}}; }
+        if (a.silence.exchange(0)) { n=1; events[0]={0,3,{0xb0,120,0}}; }
         float l[512],r[512],*out[]={l,r};
         float* dst=reinterpret_cast<float*>(data);
         for (int left=size/8; left>0; left-=512) {
@@ -86,9 +90,15 @@ int main(int argc,char** argv) {
         p.feedback(i,value);
         audio->controls[i]=p.get(i);
     };
+    pm::play::LocalMap<Executions> layout;
+    if(!test){
+        char* folder=SDL_GetPrefPath("Pulso","Chispa");
+        layout.load(folder,write);
+        SDL_free(folder);
+    }
     SDL_PauseAudioDevice(device,0);
     Uint32 start=SDL_GetTicks();
-    if (test) audio->play(p.letter('q',true));
+    if (test) audio->play(p.letter('q',true),p);
     bool running=true;
     while (running) {
         SDL_Surface* screen=SDL_GetWindowSurface(window);
@@ -112,14 +122,14 @@ int main(int argc,char** argv) {
                     break;
                 }
                 if (!e.key.repeat && !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))
-                    audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN));
+                    audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN),p);
                 break;
             case SDL_MOUSEBUTTONDOWN:
-                audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write));
+                audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write),p);
                 break;
             case SDL_MOUSEBUTTONUP:{
                 int note=p.up(x(e.button.x),y(e.button.y));
-                if(!p.sendTouch)audio->play(note);
+                if(!p.sendTouch)audio->play(note,p);
                 break;}
             case SDL_MOUSEMOTION: p.move(x(e.motion.x),y(e.motion.y),write); break;
             case SDL_MOUSEWHEEL: {
@@ -167,6 +177,7 @@ int main(int argc,char** argv) {
         SDL_Delay(15);
     }
     SDL_CloseAudioDevice(device);
+    if(!layout.save(p.book()))SDL_Log("Could not save execution profiles");
     SDL_DestroyWindow(window);
     SDL_Quit();
     return test && !audio->hits[0].load() ? 1 : 0;

@@ -17,6 +17,11 @@ using Surface=pm::ui::HandSurface;
 namespace xy=pm::engines::strike::hand;
 constexpr Rect surfaceButton{292,89,127,30},placeButton{29,421,134,32},
                recordButton{29,462,134,32};
+constexpr Dial velocityDial(bool depth=false){
+    auto d=pm::ui::concentric(936,462,108,depth);
+    if(!depth)d.cc={};
+    return d;
+}
 constexpr Dial restDial(int i){
     int x=210+85*i;
     return {{x-19,435,38,38},{x-31,473,62,22},{}};
@@ -39,14 +44,14 @@ constexpr Rect panic{954,14,150,38};
 constexpr Rect kit(int i){return {34+(i%3)*356,168+int(i/3)*94,340,80};}
 constexpr pm::ui::Slots strip{{444,10,430,46},2,2};
 constexpr Rect pad(int n){return {120+n%8*123,525+n/8*52,117,45};}
-constexpr Dial control(int i){
-    int row=i/4;
-    int x=i<8?767+93*(i%4):716+110*(i%4);
-    int y=77+row*108;
+constexpr Dial control(int i,bool depth=false){
+    if(i==Scatter){i=Position;depth=true;}
+    int cell=i>Scatter?i-1:i;
+    int x=cell<8?767+93*(cell%4):716+110*(cell%4);
+    int y=77+(cell/4)*108;
+    if(depthId(i)>=0)return pm::ui::concentric(x,y+61,cell<8?92:108,depth);
     return {{x-22,y+39,44,44},{x-44,y+83,88,21},{x-31,y+19,62,19}};
 }
-constexpr Rect variationSwitch=pm::ui::toggleAt((control(Position).knob.cx()+control(Scatter).knob.cx())/2,
-                                               control(Scatter).knob.cy());
 inline pm::ui::Scale units(int i){
     return {specs[i].unit,(i==LowDecay||i==HighDecay)?2:i==Master?1:0};
 }
@@ -149,25 +154,53 @@ public:
         return mesh.articulation(hit.first);
     }
     Patch values=defaults;
+    pm::ui::PointPad pointPad{.shortView=true};
+    pm::ui::PointPad::Data pointData(int d)const{
+        auto axis=[&](int j){
+            int var=depthId(TargetX)+j;
+            return pm::ui::PointPad::Axis{entry+j,var,float(targets[d].value(j)),get(var),102+j,depthCC(var)};
+        };
+        return {d,pointShape,int(get(pointShape)),axis(0),axis(1)};
+    }
+    template<class Write>bool editPoint(int x,int y,bool start,bool right,Write write){
+        int d=start?selected:pointPad.part;
+        auto change=[&](int i,float v){if(i>=entry)aim(d,i-entry,v);else write(i,v);};
+        if(!start)return pointPad.move(x,y,pointData(d),change);
+        if(!pointPad.down(x,y,right,pointData(d),input,change))return false;
+        padControl.part=d;
+        return true;
+    }
+    int quick(int j) const{
+        const int controls[]={Position,Hardness,Pressure};
+        return controls[j-1];
+    }
+    pm::ui::KeyEditor keyEditor;
+    pm::play::Book book()const{return Executions::book(depths,2);}
+    float depths[total]{};
+    int depthCC(int id)const{
+        return Depths::depth(id)?int(depths[Depths::map(id)])-1:controller(routes,id);
+    }
     Routes routes{};
     pm::ui::Entry input;
     int preset=3;
-    float recall=defaults[Scatter];
     bool picking=false;
-    float get(int i)const{return i>=mapStart?float(routes[i-mapStart]):values[i];}
+    float get(int i)const{return i>=depthStart?depths[i]:i>=mapStart?float(routes[i-mapStart]):values[i];}
     template<class Write>void type(unsigned key,Write write){
+        if(keyEditor.type(key,input,book(),write)){dirty=true;return;}
         input.key(key,[&](int i,float v){
             if(i>=entry)aim(padControl.part,i-entry,v);
             else write(i,clean(i,v));
         },[&](int i,int cc){
+            Depths::clear(depths,cc,write);
             if(cc>=0)for(int j=0;j<Body;++j)if(j!=i&&routes[j]==cc+1)write(mapStart+j,0);
-            write(mapStart+i,cc+1);
+            write(Depths::depth(i)?Depths::map(i):mapStart+i,cc+1);
         });
         dirty=true;
     }
     template<class Write>void load(int id,Write write){
         for(int i=0;i<count;++i)write(i,presets[id][i]);
-        preset=id;recall=presets[id][Scatter];
+        for(int i=depthStart;i<Depths::route;++i)write(i,0);
+        preset=id;
     }
     art::Pose pose;
     Flash flashes[2];
@@ -215,6 +248,7 @@ public:
     void feedback(unsigned i,float v) {
         if (i>=total) return;
         v=clean(i,v);
+        if(i>=depthStart){depths[i]=v;dirty=true;return;}
         if(i>=pointMeter){
             auto point=xy::Location::unpack(unsigned(v));
             auto& field=i>=restMeter?targets[i-restMeter].rest:targets[i-pointMeter].last;
@@ -250,14 +284,14 @@ public:
         bool play=press && !held[key];
         held[key]=press;
         if (!play) return -1;
-        if (key==' ') return stop;
+        if (key==' ') return uiStop;
         for (int i=0; i<16; ++i) if (unsigned(keys[i])==key) return first+i;
         return -1;
     }
     void blur() {
         input.cancel();
         for (bool& k: held) k=false;
-        cancelPiano();padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
+        keyEditor.drag=-1;cancelPiano();padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
     }
     int surface(int x,int y) const {
         for (int i=0; i<16; ++i) if (pad(i).contains(x,y)) return i;
@@ -265,6 +299,11 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
+        if(drag==-3){
+            editPoint(x,y,false,false,write);
+            dirty=true;return;
+        }
         if(padControl.drag>=0){
             int j=padControl.drag;
             aim(padControl.part,j,padControl.turn.value(y,Surface::low(j),127));
@@ -275,7 +314,11 @@ public:
                 pose.pitch=std::clamp(startPitch+.006f*(y-initialY),.16f,1.36f);
                 rebuild();
             }
+        } else if (drag==-2) {
+            stroke[selected]=int(std::lround(turn.value(y,0,strokes-1)));
+            dirty=true;
         } else if (drag>=0) {
+            if(Depths::depth(drag)){write(drag,turn.value(y,0,100));return;}
             auto s=specs[drag];
             write(drag,turn.value(y,s.lo,s.hi));
         } else if (movePiano(x)) {
@@ -290,12 +333,20 @@ public:
     int down(int x,int y,bool right, Write write) {
         dirty=true;
         input.cancel();
+        if(!picking){
+            if(int midi=keyboard().configAt(x,y);midi>=0){
+                keyEditor.choose(midi,action(midi)<0?selected:action(midi)/strokes);
+                pointPad.open=false;
+                return -1;
+            }
+            if(keyEditor.down(x,y,right,input,book(),write))return -1;
+        }
         if(picking){
             picking=false;
             for(int k=0;k<6;++k)if(kit(k).contains(x,y))load(presetOrder[k],write);
             return -1;
         }
-        if(panic.contains(x,y))return stop;
+        if(panic.contains(x,y))return uiStop;
         if(pm::ui::profileName.contains(x,y)){picking=true;return -1;}
         if(pm::ui::profile.contains(x,y)){
             int n=int(std::find(presetOrder,presetOrder+6,preset)-presetOrder);
@@ -303,20 +354,48 @@ public:
         }
         for(int j=0;j<2;++j)if(strip.cell(j).contains(x,y)){select(j,first);rebuild();return -1;}
         if(surfaceButton.contains(x,y)){
-            surfaceMode=!surfaceMode;
+            pointPad.open=false;surfaceMode=!surfaceMode;
             if(surfaceMode)pose.threeD=true;
             rebuild();return -1;
+        }
+        if(surfaceMode&&editPoint(x,y,true,right,write)){
+            if(pointPad.drag>=0)drag=-3;
+            return -1;
+        }
+        if(gestureDial().contains(x,y)){
+            if(right)stroke[selected]=0;
+            else{drag=-2;turn={y,float(stroke[selected])};}
+            return -1;
+        }
+        for(int j=surfaceMode?3:1;j<4;++j){
+            int i=quick(j),var=depthId(i);
+            if(var<0)continue;
+            if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
+        }
+        if(velocityDial(true).contains(x,y)){
+            int var=depthId(Velocity);
+            if(!velocityDial(true).start(input,var,x,y,{"%"})){
+                if(right)write(var,0);else{drag=var;turn={y,get(var)};}
+            }
+            return -1;
+        }
+        if(velocityDial().contains(x,y)){
+            padControl.part=selected;
+            if(!velocityDial().start(input,entry+2,x,y)){
+                if(right)targets[selected].set(2,Surface{}.velocity);
+                else{padControl.drag=2;padControl.turn={y,float(targets[selected].velocity)};}
+            }
+            return -1;
         }
         if(surfaceMode){
             auto& t=targets[selected];
             if(Pad::frame.contains(x,y)){
-                if(padControl.press(x,y,right,input,entry,selected,t)){rebuild();return -1;}
                 for(int j=0;j<3;j++)if(Pad::area(j).contains(x,y)){
                     t.aim.point.face=xy::Area(j+1);t.placing=false;
                     pose.pitch=j==0?1.13f:j==1?.48f:.17f;pose.yaw=0;pose.zoom=1;
                     rebuild();
                 }
-                if(Pad::fire.contains(x,y))strike(selected,right?Muted:Open);
+                if(Pad::fire.contains(x,y))strike(selected,right?Muted:stroke[selected]);
                 return -1;
             }
             if(recordButton.contains(x,y)){record();return -1;}
@@ -359,12 +438,19 @@ public:
             if (right && pressed>=0) pressed=pressed/strokes*strokes+Muted;
             return -1;
         }
-        if(variationSwitch.contains(x,y)){
-            if(values[Scatter]>0){recall=values[Scatter];write(Scatter,0);}
-            else write(Scatter,recall);
-            return -1;
-        }
         for(int i=0;i<Body;++i){
+            if(i==Scatter)continue;
+            int var=depthId(i);
+            if(var>=0){
+                auto outer=control(i,true);
+                if(outer.contains(x,y)){
+                    if(!outer.start(input,var,x,y,{"%"})){
+                        if(right)write(var,0);
+                        else {drag=var;turn={y,get(var)};}
+                    }
+                    return -1;
+                }
+            }
             auto r=control(i);
             if(!r.contains(x,y))continue;
             if(i<8){selected=i/4;rebuild();}
@@ -378,12 +464,13 @@ public:
         if(beginPiano(x,y)){
             return -1;
         }
-        int n=pm::ui::Piano::fire.contains(x,y)?padIndex():surface(x,y);
+        int n=pm::ui::dockName.contains(x,y)?padIndex():surface(x,y);
         if (n<0) return -1;
         if (right && !pad(n).contains(x,y)) n=(n/strokes)*strokes+Muted;
         return first+n;
     }
     int up(int x,int y) {
+        keyEditor.drag=-1;
         int note=endPiano(x,y);
         if (rotating && pressed>=0 && std::abs(x-initialX)+std::abs(y-initialY)<=4)
         {
@@ -400,7 +487,7 @@ public:
             }
         }
         padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
-        return note==stop || action(note)>=0 ? note : -1;
+        return note==stop || action(note)>=0 || book().route(note).assigned() ? note : -1;
     }
 };
 } // namespace chispa

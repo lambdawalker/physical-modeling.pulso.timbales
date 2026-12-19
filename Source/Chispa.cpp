@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoPlugin.hpp"
 #include "Engine.hpp"
+#include <cstring>
 
 START_NAMESPACE_DISTRHO
 using namespace chispa;
@@ -10,6 +11,7 @@ class Chispa final : public Plugin {
 public:
     Chispa(): Plugin(total,0,0) {}
     void setState(const char* key,const char* value) override {
+        if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
         engine.input.submit(key,value,maxSlots,strokes);
     }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
@@ -29,6 +31,27 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        auto& executionParam=p;
+#include <pm/play/parameter.inc>
+        if(i==pointShape){
+            p.name="Point shape";p.symbol="point_shape";
+            p.hints=kParameterIsAutomatable|kParameterIsInteger;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=1;
+            return;
+        }
+        if(i>=depthStart){
+            int field=Depths::source(i);
+            bool map=Depths::mapping(i);
+            char name[80],symbol[64];
+            const char* label=field==TargetX?"Strike X":field==TargetY?"Strike Y":field==Velocity?"Velocity":specs[field].name;
+            snprintf(name,sizeof name,"%s variation%s",label,map?" CC":"");
+            snprintf(symbol,sizeof symbol,"depth_%d%s",field,map?"_cc":"");
+            p.name=name;p.symbol=symbol;p.unit=map?"":"%";
+            p.hints=kParameterIsAutomatable;
+            if(map)p.hints|=kParameterIsHidden|kParameterIsInteger;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=map?120:100;
+            return;
+        }
         if(i>=pointMeter){
             char label[48];
             snprintf(label,sizeof label,"%s_%u",i<restMeter?"target":"damper",i);
