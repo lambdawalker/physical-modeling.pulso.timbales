@@ -1,5 +1,7 @@
 # Chispa
 
+**Download Chispa** · [Windows x64 (.exe)](https://lambdawalker.github.io/physical-modeling.pulso/download/Chispa/windows/) · [macOS universal (.dmg)](https://lambdawalker.github.io/physical-modeling.pulso/download/Chispa/macos/) · [Debian / Ubuntu amd64 (.deb)](https://lambdawalker.github.io/physical-modeling.pulso/download/Chispa/linux/)
+
 [Open the Chispa guide](https://lambdawalker.github.io/physical-modeling.pulso.timbales/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
 Chispa is a physically modeled pair of timbales for Linux, Windows and macOS. The larger hembra sits on the left and the higher macho on the right. Every sound comes from the stick contact, head, hoop and metal shell. No samples or network access are required.
@@ -85,7 +87,7 @@ Choose the ellipse for a rounded area or the rectangle for independent X and Y m
 
 Open **Chispa** in your DAW for MIDI and automation. For a quick audition with the mouse or computer keyboard, start the standalone app. See [downloads and installation](#downloads-and-installation) for your platform.
 
-On Linux, run `chispa` after installing the Debian package or `./Chispa/Chispa` after extracting the portable tarball. For a manual VST3 installation, copy the complete `Chispa.vst3` and `ChispaMulti.vst3` folders from the VST3 ZIP to a scanned folder such as `~/.vst3/` and rescan.
+On Linux, run `chispa` after installing the Debian package or `./Chispa/Chispa` after extracting the portable tarball. For a manual VST3 installation, copy the complete `Chispa-1.3.0.vst3` and `ChispaMulti-1.3.0.vst3` folders from the VST3 ZIP to a scanned folder such as `~/.vst3/` and rescan.
 
 Start with **Q** or MIDI **36**. Listen to the free ring. Tap **T** on the shell, then **F** across the head and hoop. Try **T T Q T / U T A F** as even eighth notes. Stop the ringing macho with **K**, or stop everything including reflections with **Space** or note **35**. In a host that reserves keyboard shortcuts use the pads, piano or MIDI input.
 
@@ -127,7 +129,9 @@ Click the drawn head, lip, hoop face or shell. Right-click the drum for a muted 
 
 ## Downloads and installation
 
-[Download Chispa](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases/latest) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+Starting with **1.3.0**, each release has its own VST3 ID and filename. After a rescan, select **Chispa 1.3.0** or **Chispa Multi 1.3.0** in your DAW. Keep the previous pair during setup so projects can reopen the plug-ins they used. Choose removal only if you no longer need that pair. Older releases share the original IDs, so keep one unversioned pair for those projects. The standalone app updates in place.
+
+See [all Chispa releases](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases) for older versions and portable packages. The release includes `SHA256SUMS` for package verification.
 
 Open a [successful Actions run](https://github.com/lambdawalker/physical-modeling.pulso.timbales/actions/workflows/release.yml) and pick the package for your system. GitHub may require sign-in for workflow artifacts. Tagged builds are published to [Releases](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases).
 
@@ -153,7 +157,7 @@ make -C Source -j4 MULTI=1 vst3
 Source/standalone/build.sh
 scripts/test.sh
 # Optional hosted checks with pedalboard, numpy and mido
-uv run Source/tests/host.py bin/Chispa.vst3
+uv run Source/tests/host.py bin/Chispa-1.3.0.vst3
 scripts/package.sh
 ```
 

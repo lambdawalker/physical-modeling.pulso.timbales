@@ -14,7 +14,8 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 mkdir -p "$root"/{DEBIAN,usr/lib/chispa-timbales/vst3,usr/share/doc/chispa}
-install -m755 packaging/debian/{config,postinst,postrm} "$root/DEBIAN/"
+install -m755 packaging/debian/config "$root/DEBIAN/"
+sh Source/vendor/pulso/common/tools/build/debian/hooks.sh "$root" Chispa chispa-timbales "$v"
 install -m644 packaging/debian/templates "$root/DEBIAN/"
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: chispa-timbales
@@ -32,7 +33,7 @@ install -Dm755 Source/standalone/out/Chispa "$root/usr/lib/chispa-timbales/Chisp
 install -Dm644 "$deps/linux/libSDL2-2.0.so" "$root/usr/lib/chispa-timbales/libSDL2-2.0.so.0"
 ln -s ../lib/chispa-timbales/Chispa "$root/usr/bin/chispa"
 install -Dm644 packaging/chispa.desktop "$root/usr/share/applications/chispa.desktop"
-cp -r bin/{Chispa,ChispaMulti}.vst3 "$root/usr/lib/chispa-timbales/vst3/"
+cp -r bin/{Chispa,ChispaMulti}-"$v".vst3 "$root/usr/lib/chispa-timbales/vst3/"
 cp Source/standalone/PLAY.txt "$root/usr/share/doc/chispa/"
 notices="$root/usr/share/doc/chispa/copyright"
 cat Source/standalone/out/Chispa.app/Contents/Resources/Notices.txt > "$notices"
@@ -41,4 +42,4 @@ for license in Source/DPF/LICENSE Source/DPF/dgl/src/pugl-upstream/COPYING Sourc
   cat "$license" >> "$notices"
 done
 dpkg-deb --root-owner-group --build "$root" "dist/Chispa-${v}-Linux-amd64.deb"
-uv run -m zipfile -c "dist/Chispa-$v-Linux-VST3.zip" bin/{Chispa,ChispaMulti}.vst3 "$notices" Source/standalone/PLAY.txt
+uv run -m zipfile -c "dist/Chispa-$v-Linux-VST3.zip" bin/{Chispa,ChispaMulti}-"$v".vst3 "$notices" Source/standalone/PLAY.txt
