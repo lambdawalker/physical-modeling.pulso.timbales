@@ -16,7 +16,7 @@ Open **Mic + FX** in the upper left of the viewport. The two microphones share o
 
 Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use **Bypass FX** to compare processing while keeping the mic and the existing room sound.
 
-Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In Multi, listen to the Room output for the returns. The new controls are available for host automation.
+Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In either split mode, listen to the Room output for the returns. The new controls are available for host automation.
 
 In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.
 
@@ -119,7 +119,7 @@ Click the drawn head, lip, hoop face or shell. Right-click the drum for a muted 
 - All MIDI channels share the pair. Velocity sets energy and contact hardness. Notes 65 and 66 also play the high and low open strokes. Middle C (60) plays the low open stroke.
 - With factory mappings, CC1 adds live pressure to both heads. The higher of CC1 and the Pressure knob wins. Release both to let any remaining vibration ring. CC20 sets the next open stroke's position until the Position control moves. CC121 clears these overrides.
 - These are one-shots. Note-off, zero-velocity note-on, sustain and transport changes leave the tails alone. CC120 and CC123 stop both drums and clear the room. A host reset or sample-rate change starts a fresh engine.
-- **Chispa Multi** has three stereo buses in order, Hembra dry, Macho dry and Room wet. Enable all three returns in the host. A host that only plays the first bus will only hear the hembra. The regular stereo build mixes all three.
+- **Chispa Multi** in By instrument mode uses Hembra dry, Macho dry and Room wet. Enable all three returns in the host. A host that only plays the first bus will only hear the hembra. The regular stereo build mixes all three.
 
 ## Downloads and installation
 
@@ -158,3 +158,11 @@ For an existing checkout, run `git submodule update --init --recursive` before b
 Chispa pins [Common](https://github.com/lambdawalker/physical-modeling.pulso.common) and [Art](https://github.com/lambdawalker/physical-modeling.pulso.art) as submodules under `Source/vendor/pulso/`. Common supplies MIDI ordering, resonators, the room, bus mapping, picking, drawing and shared build tools. The [timbales model](https://github.com/lambdawalker/physical-modeling.pulso.art/blob/main/include/pulso/art/timbales.hpp) supplies the steel shells, head motion, stick rebound and hit regions. Both editors compile it directly. No adjacent repositories are needed.
 
 The [release workflow](.github/workflows/release.yml) uses the same Common revision as the product. For a cross-build on Linux, follow the [shared setup](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/agents/verification.md). Set `DEPS` to a fresh external directory, run `Source/standalone/setup.sh` once and run `scripts/build.sh`. The Linux native editor uses Cairo. Portable builds use the shared pixel surface, embedded fonts and the same control layout. The macOS runner assembles the universal VST3 bundles and installer.
+
+## Modeling and capture
+
+Open **Model + I/O** next to **Mic + FX**. A hit can excite the other drum. Contact and the positional damper are evaluated for each head.
+
+**Chispa Multi** starts on **One mix**. Only the first stereo pair sounds. In Outputs, click the route to switch to **By instrument** for the existing part pairs and Room on pair 3, or **By mic** to add the B capsules on pairs 4–5. The Multi build exposes 5 pairs. Enable the corresponding returns in your DAW and try the Live stage preset to activate both pickups. Use By instrument when reopening a project that used the previous split layout.
+
+See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/bae2f94de1e07d643bd9c2408ab6ec8517ee1a11/docs/Modeling.md).

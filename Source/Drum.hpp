@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/modelling.hpp"
 #include "Controls.hpp"
 #include <pm/engines/strike/aim.hpp>
 #include <pm/engines/strike/excitation.hpp>
@@ -99,6 +100,19 @@ class Drum {
     bool muted=false, choked=false;
 
 public:
+    pm::model::Emission radiation;
+    pm::model::Response responseModel;
+    void sympathize(double energy){
+        if(choked)return;
+        modes[0].y-=energy;
+        modes[model::heads].y-=.34*energy;
+        remaining=std::max(remaining,unsigned(rate*.55));
+    }
+    void separate(){
+        for(auto& m:modes)m.x=m.y=0;
+        for(auto& c:contacts)c.left=c.noise.remaining=0;
+        early=bend=0;
+    }
     contact::Location last{},rest{};
     void place(contact::Location point) {
         rest=point;
@@ -232,6 +246,7 @@ public:
     }
 
     double tick(double pressure, double shell) {
+        radiation={};
         if (!remaining) return 0;
         --remaining;
         double noise=0;
@@ -245,6 +260,9 @@ public:
         bend *= relax;
         early *= relax;
         double skin=0, metal=0;
+        for(int j=0;j<model::modes;++j){
+            auto& m=modes[j];responseModel.rotate(m.x,m.y,j,-m.s);
+        }
         for (int i=0; i<model::heads; ++i) skin += modes[i].tick(
             (rest.face&&!choked?damping*loss[i]:damping)+early,bend);
         // One-way transfer through the bearing edge, with no feedback loop.
@@ -261,6 +279,7 @@ public:
             for (auto& m : modes) m.x=m.y=0;
             early=bend=damping=0;
         }
+        radiation={noise,skin-.4*modes[0].x,shell*metal,.4*modes[0].x};
         return skin+shell*metal+noise;
     }
 };
