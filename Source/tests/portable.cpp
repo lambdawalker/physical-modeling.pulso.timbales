@@ -9,6 +9,23 @@ using namespace chispa;
 // Run the SDL and portable VST3 painter without a GPU, display or audio device.
 int main(int argc,char** argv) {
     Portable output;
+    {
+        Panel editor;
+        auto write=[&](int i,float v){editor.feedback(i,v);};
+        editor.keyEditor.choose(36,0);
+        auto book=editor.book();
+        editor.keyEditor.assign(book,{0,0},write);
+        Draw(output,editor,{1120,800});
+        auto& guide=editor.keyEditor.guide;
+        assert(guide.visible&&guide.part==0);
+        int x=guide.anchorX,y=guide.anchorY;
+        assert(editor.down(x,y,false,write)<0);
+        editor.move(x+16,y,write);
+        assert(editor.up(x+16,y)<0&&editor.keyEditor.open());
+        assert(book.read(book.route(36))[pm::play::X]>64);
+        Draw(output,editor,{1344,960});
+        assert(guide.visible&&std::abs(guide.anchorX-x-16)<3);
+    }
     Panel panel;
     assert(panel.letter(' ',true)==uiStop);
     panel.letter(' ',false);
