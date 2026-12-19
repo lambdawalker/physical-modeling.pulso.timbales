@@ -123,7 +123,7 @@ Click the drawn head, lip, hoop face or shell. Right-click the drum for a muted 
 
 ## Downloads and installation
 
-[Download Chispa 1.1.0](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases/tag/v1.1.0) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+[Download Chispa](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases/latest) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
 
 Open a [successful Actions run](https://github.com/lambdawalker/physical-modeling.pulso.timbales/actions/workflows/release.yml) and pick the package for your system. GitHub may require sign-in for workflow artifacts. Tagged builds are published to [Releases](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases).
 
@@ -165,4 +165,4 @@ Open **Model + I/O** next to **Mic + FX**. A hit can excite the other drum. Cont
 
 **Chispa Multi** starts on **One mix**. Only the first stereo pair sounds. In Outputs, click the route to switch to **By instrument** for the existing part pairs and Room on pair 3, or **By mic** to add the B capsules on pairs 4–5. The Multi build exposes 5 pairs. Enable the corresponding returns in your DAW and try the Live stage preset to activate both pickups. Use By instrument when reopening a project that used the previous split layout.
 
-See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/d36d014012ea8f4ba8f925c6e9da863bcc27d4d4/docs/Modeling.md).
+See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/0aca614f80cff1e8d0ef3df60930ab6a4f71e07e/docs/Modeling.md).

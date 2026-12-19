@@ -1,4 +1,4 @@
-Chispa 1.1.0 — Pulso timbales
+Chispa 1.2.0 — Pulso timbales
 
 Execution profiles
 Click the small rectangle above any key to choose its destination and
