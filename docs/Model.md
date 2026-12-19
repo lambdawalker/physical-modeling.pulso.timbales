@@ -6,6 +6,12 @@ Each strike produces a finite normalized half-sine pulse, a short seeded noise b
 
 Repeated strikes add energy to the same resonators. Four contact slots per drum rotate, replacing only the oldest contact if all are busy. A muted stroke damps the head until another head stroke. Choke cancels contact and raises loss. It leaves the room and other drum audible. Tails retire after 3.5 seconds without a new impact. The room can continue for four seconds after its last input. No block lookahead, file access or allocation is required in render.
 
+## Shared body and contact controls
+
+With **Sympathetic** active, a hit can excite the opposite drum. In [Chispa Multi](../README.md#chispa-multi-routing), choose By instrument and listen on pair 2 while hitting the hembra. Turn off the room and compare with Sympathetic disabled. Turn **Persistence** off separately to hear a new strike reset the struck resonators. Use the **Bodies** pad for a live damper on one drum.
+
+Both drums use the same microphone settings but retain separate signals. The [Model + I/O controls](../README.md#modeling-and-capture) extend the original parameter set documented below.
+
 ## Pair settings
 
 Frequencies are synthesis targets based on recurring spectral peaks. They are not universal tunings for a given size. The model uses the selected shell dimensions and peak families independently of the head tuning. The Salsa setting uses the Large shell with a higher tuning and a brighter stick.

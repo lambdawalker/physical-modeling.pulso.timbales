@@ -96,9 +96,25 @@ In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pa
 
 MODEL + I/O
 
-Use Bodies, Contact and Player to enable the models individually. Inspect
-shows the live spectrum and an animated mode diagram. Drop a room WAV
-onto the standalone window, enable Custom IR and drag IR level vertically.
-The standalone always mixes to stereo. In the Multi plug-in, click One mix
-in Outputs to choose By instrument or By mic. Room uses pair 3 in both
-split modes. By mic adds the B capsules on pairs 4 through 5.
+Start with the hembra shell. Play MIDI 40, 40, 36, 40, 42, 40, 44, 47 in
+even eighths, ending on a macho rimshot. Choke the hembra with I (43) and
+the macho with K (51). Send CC120 to clear both drums and the room.
+
+Use By instrument, lower the room and hit only the hembra. Listen on the
+macho return as you toggle Sympathetic.
+
+Open Model + I/O beside Mic + FX. Player starts on Experienced with Humanize
+enabled. In Inspect, compare the live spectrum with the slow-motion mode
+illustration.
+
+In Outputs, try Close or Overhead. Live stage enables microphone B. Turn on
+Pickup 3D to see each pattern. Drop a room WAV on the standalone window,
+enable Custom IR and drag IR level vertically. In the VST3 use Import WAV.
+
+The standalone and regular VST3 mix to stereo. Multi starts on One mix on
+pair 1. In Outputs keep Independent outs on and click the route name.
+
+By instrument combines A and B. The hembra uses pair 1 and the macho uses
+pair 2. Both use one mic setup. Room uses pair 3. By mic leaves A in place
+and adds B on pairs 4 through 5. If B is silent, check its pattern and
+enable the pair in the host.

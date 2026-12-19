@@ -1,0 +1,22 @@
+{
+  "title": "Play a cáscara across the pair",
+  "keys": "T T Q T U T A F",
+  "phrase": "Start with the hembra shell. Play MIDI 40, 40, 36, 40, 42, 40, 44, 47 in even eighths, ending on a macho rimshot.",
+  "stop": "Choke the hembra with I (43) and the macho with K (51). Send CC120 to clear both drums and the room.",
+  "alt": "Chispa timbales, mallets, instrument controls and piano keyboard",
+  "steps": [
+    [
+      "Strike the hoop",
+      "Compare Q (36), R (39) and T (40) for open head, rimshot and shell. Increase Touch time under Contact and replay the sequence."
+    ],
+    [
+      "Hear the second drum",
+      "Use By instrument, lower the room and hit only the hembra. Listen on the macho return as you toggle Sympathetic."
+    ],
+    [
+      "Damp the head",
+      "Choose Part 1 in Bodies. Raise Pressure during an open stroke and move the resting point outward. Set it back to zero before comparing Tension."
+    ]
+  ],
+  "pairs": "The hembra uses pair 1 and the macho uses pair 2. Both use one mic setup."
+}
