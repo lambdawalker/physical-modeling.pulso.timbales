@@ -8,6 +8,8 @@
 #include <cstdint>
 
 namespace chispa {
+// Editor commands never consume a playable MIDI note.
+constexpr int uiStop=256;
 constexpr int maxSlots = 2;
 enum Stroke { Open, Center, Edge, Rimshot, Cascara, Rim, Muted, Choke, strokes };
 constexpr const char* strokeNames[] = {

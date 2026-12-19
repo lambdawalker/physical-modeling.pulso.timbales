@@ -31,6 +31,7 @@ class Editor final : public UI {
     bool play(int note) {
         if(flush())return true;
         if (note<0) return false;
+        if(note==uiStop){setState("stopPlayback","1");return true;}
         if(auto r=panel.book().route(note);r.assigned())panel.selected=r.part;
         else if(action(note)>=0)panel.selected=action(note)/strokes;
         sendNote(0,note,panel.targets[panel.selected].velocity); sendNote(0,note,0);

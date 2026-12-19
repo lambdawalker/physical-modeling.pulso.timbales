@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoPlugin.hpp"
 #include "Engine.hpp"
+#include <cstring>
 
 START_NAMESPACE_DISTRHO
 using namespace chispa;
@@ -10,6 +11,7 @@ class Chispa final : public Plugin {
 public:
     Chispa(): Plugin(total,0,0) {}
     void setState(const char* key,const char* value) override {
+        if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
         engine.input.submit(key,value,maxSlots,strokes);
     }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }

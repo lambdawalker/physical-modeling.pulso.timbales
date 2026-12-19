@@ -250,6 +250,10 @@ static void executionKeys(){
     double energy=0;
     for(int i=0;i<16000;i++)energy+=l[i]*l[i]+r[i]*r[i];
     assert(std::isfinite(energy)&&energy>0);
+    e.set(Executions::first+pm::play::Book::keys+stop,destination.code());
+    e.uiCommand.store(uiStop);
+    e.render(pair,16000,&event,0,48000);
+    for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);
     e.set(mapped,1);e.activate();
     e.render(pair,16000,&event,1,48000);
     for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);

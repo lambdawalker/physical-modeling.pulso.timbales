@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <atomic>
 #include "Drum.hpp"
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
@@ -138,6 +139,7 @@ public:
         patch[i]=clean(i,value);
         if (i==Position) aim=-1;
     }
+    std::atomic<unsigned> uiCommand{0};
     void activate() {displacement.reset(); depths.reset();rate=0; }
     template<class Midi>
     void render(float** outputs, unsigned frames, const Midi* events, unsigned size,
@@ -154,6 +156,7 @@ public:
             serial=0; wheel=0; aim=-1;input.reset();
             resetSound();
         }
+        if(uiCommand.exchange(0)==uiStop)resetSound();
         unsigned e=0;
         for (unsigned i=0; i<frames; ++i) {
             // Tune before excitement, including the first hit of a session.

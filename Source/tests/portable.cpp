@@ -10,6 +10,8 @@ using namespace chispa;
 int main(int argc,char** argv) {
     Portable output;
     Panel panel;
+    assert(panel.letter(' ',true)==uiStop);
+    panel.letter(' ',false);
     for (Canvas view : {Canvas{840,600}, Canvas{1120,800}, Canvas{1451,861}, Canvas{2240,1600}}) {
         Draw(output,panel,view);
         auto& image=output.screen;

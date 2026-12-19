@@ -284,14 +284,14 @@ public:
         bool play=press && !held[key];
         held[key]=press;
         if (!play) return -1;
-        if (key==' ') return stop;
+        if (key==' ') return uiStop;
         for (int i=0; i<16; ++i) if (unsigned(keys[i])==key) return first+i;
         return -1;
     }
     void blur() {
         input.cancel();
         for (bool& k: held) k=false;
-        cancelPiano();padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
+        keyEditor.drag=-1;cancelPiano();padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
     }
     int surface(int x,int y) const {
         for (int i=0; i<16; ++i) if (pad(i).contains(x,y)) return i;
@@ -346,7 +346,7 @@ public:
             for(int k=0;k<6;++k)if(kit(k).contains(x,y))load(presetOrder[k],write);
             return -1;
         }
-        if(panic.contains(x,y))return stop;
+        if(panic.contains(x,y))return uiStop;
         if(pm::ui::profileName.contains(x,y)){picking=true;return -1;}
         if(pm::ui::profile.contains(x,y)){
             int n=int(std::find(presetOrder,presetOrder+6,preset)-presetOrder);
