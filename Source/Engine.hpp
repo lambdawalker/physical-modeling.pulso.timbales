@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/studio.hpp"
+#include "vendor/pulso/common/include/pm/dsp/radiation.hpp"
 #include <atomic>
 #include "Drum.hpp"
 #include <pm/audio/outputs.hpp>
@@ -26,6 +28,7 @@ class Engine {
     float hits[maxSlots]{};
 
     void resetSound() {
+        studio.clear();studio.prepareAll(rate);
         for(int d=0;d<2;++d)offset[d].reset(d);
         for (int d=0; d<maxSlots; ++d) {
             drums[d].prepare(rate,d);
@@ -54,6 +57,8 @@ class Engine {
         }
         double r=drums[d].strike(stroke,value/127.,offsets.read(Hardness,patch[Hardness],specs)*.01,
             aim<0 ? patch[Position]*.01 : aim,patch[Scatter]*.01,point,mutedContact);
+        studio.emit(d,pm::acoustic::drum(d?17.78:16.51,16,point.face,
+            point.face?point.x/127.:.5,point.face?point.y/127.:.5-.5*r,d?18:-18));
         hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|stroke);
     }
     void message(const uint8_t* data) {
@@ -108,6 +113,7 @@ class Engine {
         return float(a<=.75 ? x : std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    pm::dsp::studio::Rack<2> studio{.91,1.02,.78};
     pm::engines::strike::StickInput input;
     Patch patch=defaults;
     Routes routes{};
@@ -157,6 +163,7 @@ public:
             resetSound();
         }
         if(uiCommand.exchange(0)==uiStop)resetSound();
+        studio.prepareAll(rate);
         unsigned e=0;
         for (unsigned i=0; i<frames; ++i) {
             // Tune before excitement, including the first hit of a session.
@@ -183,19 +190,22 @@ public:
                 double x=drums[d].tick(std::max(wheel,live(d,Pressure)*.01), live(d,Shell)*.01)
                          *live(d,4*d+2)*.0046;
                 double pan=live(d,4*d+3)*.01;
+                x=studio.process(d,x);
                 double a=x*std::sqrt(.5-.5*pan), b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if (multi) {
                     auto pair=buses.voice(d);
-                    pair.left[i]=limit(a*current[Master]);
-                    pair.right[i]=limit(b*current[Master]);
+                    a*=current[Master];b*=current[Master];studio.limit(a,b,d);
+                    pair.left[i]=limit(a);
+                    pair.right[i]=limit(b);
                 } else { l+=a; r+=b; }
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            studio.wet.add(send,wl,wr);
             auto pair=multi ? buses.wet() : buses.voice(0);
-            pair.left[i]=limit((l+wl)*current[Master]);
-            pair.right[i]=limit((r+wr)*current[Master]);
+            l=(l+wl)*current[Master];r=(r+wr)*current[Master];studio.limit(l,r);
+            pair.left[i]=limit(l);pair.right[i]=limit(r);
         }
     }
 };

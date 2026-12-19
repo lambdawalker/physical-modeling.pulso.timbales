@@ -6,10 +6,12 @@
 START_NAMESPACE_DISTRHO
 using namespace chispa;
 class Chispa final : public Plugin {
+    static constexpr unsigned fxCount=pm::dsp::studio::count;
+    static constexpr unsigned fxStart=total;
     Engine engine;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Chispa(): Plugin(total,0,0) {}
+    Chispa(): Plugin(fxStart+fxCount+pm::dsp::studio::extension(1),0,0) {}
     void setState(const char* key,const char* value) override {
         if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
         engine.input.submit(key,value,maxSlots,strokes);
@@ -31,6 +33,12 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=fxStart){
+            auto& control=p;
+            unsigned field=i-fxStart;
+#include "vendor/pulso/common/include/pm/dsp/studio_parameter.inc"
+            return;
+        }
         auto& executionParam=p;
 #include <pm/play/parameter.inc>
         if(i==pointShape){
@@ -85,10 +93,16 @@ public:
         }
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
-    float getParameterValue(uint32_t i) const override { return engine.get(i); }
-    void setParameterValue(uint32_t i, float v) override { engine.set(i,v); }
+    float getParameterValue(uint32_t i) const override {
+        if(i>=fxStart)return engine.studio.get(i-fxStart,fxCount);
+        return engine.get(i); }
+    void setParameterValue(uint32_t i, float v) override {
+        if(i>=fxStart){engine.studio.set(i-fxStart,v,fxCount);return;}
+        engine.set(i,v); }
     void activate() override { engine.activate(); }
     void run(const float**, float** out, uint32_t frames, const MidiEvent* events, uint32_t size) override {
+        const auto& b=getTimePosition().bbt;
+        engine.studio.bpm=b.valid?b.beatsPerMinute:120;
         engine.render(out,frames,midi.prepare(events,size),size,getSampleRate(),DISTRHO_PLUGIN_NUM_OUTPUTS==6);
         for(int i=0;i<Body;++i)if(engine.changed[i])requestParameterValueChange(i,engine.get(i));
     }

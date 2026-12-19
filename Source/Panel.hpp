@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Scene.hpp"
 #include "Controls.hpp"
 #include <chrono>
@@ -86,9 +87,18 @@ class Panel:public pm::ui::PairPiano {
             pose.rest[d]=decode(t.rest);
             pose.strike[d]=decode(pose.hits[d].age<.42f?t.last:xy::Location{});
         }
-        scene.update(pose); dirty=true;
+        auto m=studioPanel.pair();
+        studioPanel.place(pose,0,m.angle,m.distance,int(m.type),{35,8,18},1./17,.68);
+        scene.update(pose);dirty=true;
     }
 public:
+    pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f};
+    bool stripVisible()const{return !picking&&!(surfaceMode&&pointPad.open)&&!keyEditor.open();}
+    pm::ui::MicStrip micStrip()const{
+        return studioPanel.pair();
+    }
+    void cameraChanged(){rebuild();}
+
     Scene scene;
     Surface targets[2];
     Pad padControl;
@@ -392,7 +402,7 @@ public:
             if(Pad::frame.contains(x,y)){
                 for(int j=0;j<3;j++)if(Pad::area(j).contains(x,y)){
                     t.aim.point.face=xy::Area(j+1);t.placing=false;
-                    pose.pitch=j==0?1.13f:j==1?.48f:.17f;pose.yaw=0;pose.zoom=1;
+                    pose.pitch=j==0?1.13f:j==1?.48f:.17f;pose.yaw=0;pose.zoom=1;pose.pan={};
                     rebuild();
                 }
                 if(Pad::fire.contains(x,y))strike(selected,right?Muted:stroke[selected]);
