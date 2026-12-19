@@ -6,6 +6,28 @@ Chispa is a physically modeled pair of timbales for Linux, Windows and macOS. Th
 
 ![Chispa showing the Large pair, sound controls, strike pads and piano](Screenshots/Chispa.png)
 
+## Execution profiles
+
+Click the small rectangle above a key to edit it without playing it. Scroll to reach any MIDI note from 0 to 127. The color at the tip matches the destination in the instrument selector. Play the key itself to audition the result.
+
+**Studio** starts with the live controls. **Rock**, **Cha-cha**, **Salsa** and **Timba** each suggest a different fingering for C2–B2 (MIDI 36–47). They are editable maps. You supply the rhythm. Changing an assignment affects only the current layout.
+
+Select a drum, stick gesture and surface. Set pressure and its variation separately. In **Salsa**, C2 and D2 play cáscara on opposite shells. E2 and F2 play open strokes.
+
+- Select a destination or execution with the arrows to assign it, or click **Assign** to accept the displayed pair. **Silence** disables a key. **Default** restores that layout's original behavior for the key.
+- Slots 01–08 start with factory executions. Edits affect every key using that execution, even in another layout. **Copy** assigns a free slot from 09–16 to the selected key for independent editing. **Rename** accepts up to 12 printable ASCII characters. Press Enter to save. Click **Reset** twice to restore the shared execution.
+- On **Position**, drag the point or set each coordinate from 0 to 127. Choose an ellipse or rectangle, adjust the two radii independently and rotate the area. Zero fixes an axis before rotation. Both radii at zero disable position variation. Each note adds the channel's signed movement to the offset, then samples within both the area and the playable bounds.
+
+### MIDI input for assigned keys
+
+| Mode | X | Y |
+| --- | --- | --- |
+| Switches (default) | CC102, negative if CC112 ≥ 64 | CC103, negative if CC113 ≥ 64 |
+| Bipolar | CC102 − 64 | CC103 − 64 |
+| Separate | CC102 − CC112 | CC103 − CC113 |
+
+Select the mode on **MIDI input**. It applies to every layout in the instance. CC121 resets movement on that channel. The host saves the maps and profiles with the project. Standalone saves the layout and execution bank in execution-v1.txt under the app preferences on exit.
+
 ## Editing controls
 
 Click the name in the top bar to load a complete pair or step through the presets with the arrows. Both numbered slots show the pair’s abbreviation. Click a slot to bring that drum’s notes into view. The piano shows note names and octaves alongside the typing shortcuts. MIDI note 60 is C4. Use the articulation arrows to choose a stroke and click its name to hear it. The piano and its scroll bar cover all 128 MIDI notes. The **!** key stops both drums.
@@ -20,7 +42,7 @@ Use Gesture, Position, Stick hardness and Pressure to the left of the piano. In 
 
 Open Surface and drag the amber point beside the piano. Click X or Y to type a coordinate. The arrow opens a larger view with separate sliders for X and Y variation. Click either teal percentage to type it or its badge to assign a controller. Right-click the pad to center it. Right-click a slider to reset that axis.
 
-Choose the ellipse for a rounded area or the rectangle for independent X and Y movement. The cross varies one axis at a time. The teal area stays within the current surface. Set one slider to zero to move along a line, or both to zero to repeat the same target. Press Strike to hear the point. MIDI notes use the incoming coordinates for their channel.
+Choose the ellipse for a rounded area or the rectangle for independent X and Y movement. The teal area stays within the current surface. Set one slider to zero to move along a line, or both to zero to repeat the same target. Press Strike to hear the point. MIDI notes use the incoming coordinates for their channel.
 
 ![Expanded XY control with a 25% horizontal and 35% vertical radius](Screenshots/SurfacePoint.png)
 

@@ -9,6 +9,9 @@ namespace chispa {
 using Buses = pm::audio::Outputs<maxSlots>;
 class Engine {
     int shape=0;
+    std::array<float,total> executionData{};
+    pm::play::Controls displacement;
+    pm::play::Book book()const{return Executions::book(executionData.data(),2);}
     pm::dsp::LiveDepths<Depths> depths;
     pm::dsp::Offsets<Depths,count> offset[2];
     double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
@@ -31,12 +34,13 @@ class Engine {
         room.setup(rate,1);
         clock=0;
     }
-    void strike(int d,int stroke,int value,contact::Location point={}) {
+    void strike(int d,int stroke,int value,contact::Location point={},const pm::play::Profile* execution=nullptr) {
         auto& offsets=offset[d];
         if(stroke!=Choke){
             offsets.begin(patch,specs,depths.active);
             value=offsets.rng.midi(value,depths.active[depthId(Velocity)],1);
-            if(point.face){
+            if(execution)offsets.delta[Pressure]=(*execution)[pm::play::Pressure]-patch[Pressure];
+            else if(point.face){
                 offsets.rng.point(point.x,point.y,depths.active[depthId(TargetX)],
                                   depths.active[depthId(TargetY)],shape);
             }
@@ -56,6 +60,7 @@ class Engine {
         int status=data[0]&240, key=data[1], value=data[2];
         if (key>127 || value>127) return;
         if (status==0xb0) {
+            displacement.receive(book().mode(),ch,key,value);
             if(depths.control(key,value))return;
             if(key<120){
                 for(int j=0;j<Body;++j)if(routes[j]==key+1){
@@ -85,6 +90,13 @@ class Engine {
             }
         }
         if (status!=0x90 || !value) return;
+        auto route=book().route(key);
+        if(route.silent())return;
+        if(route.assigned()){
+            auto p=displacement.strike(book(),route,ch,offset[route.part].rng);
+            contact::Location location{contact::Area(1+p[pm::play::Face]),(unsigned char)p[pm::play::X],(unsigned char)p[pm::play::Y]};
+            strike(route.part,p[pm::play::Gesture],value,location,&p);return;
+        }
         if (key==stop) { resetSound(); return; }
         int n=action(key);
         if (n<0) return;
@@ -100,6 +112,7 @@ public:
     Routes routes{};
     std::array<bool,Body> changed{};
     float get(unsigned i) const {
+        if(i>=Executions::first)return i<total?executionData[i]:0;
         if(i==pointShape)return float(shape);
         if(i>=depthStart)return i<Depths::end?depths.patch[i]:0;
         if(i>=total)return 0;
@@ -109,6 +122,7 @@ public:
         return i<count ? patch[i] : hits[i-count];
     }
     void set(unsigned i, float value) {
+        if(i>=Executions::first){if(i<total)executionData[i]=Executions::clean(i,value);return;}
         if(i==pointShape){shape=int(clean(i,value));return;}
         if(i>=depthStart){depths.set(i,value);return;}
         if(i>=mapStart && i<pointMeter){
@@ -124,7 +138,7 @@ public:
         patch[i]=clean(i,value);
         if (i==Position) aim=-1;
     }
-    void activate() { depths.reset();rate=0; }
+    void activate() {displacement.reset(); depths.reset();rate=0; }
     template<class Midi>
     void render(float** outputs, unsigned frames, const Midi* events, unsigned size,
                 double sr, bool multi=false) {

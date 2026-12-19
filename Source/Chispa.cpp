@@ -29,10 +29,12 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        auto& executionParam=p;
+#include <pm/play/parameter.inc>
         if(i==pointShape){
             p.name="Point shape";p.symbol="point_shape";
             p.hints=kParameterIsAutomatable|kParameterIsInteger;
-            p.ranges.min=p.ranges.def=0;p.ranges.max=2;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=1;
             return;
         }
         if(i>=depthStart){

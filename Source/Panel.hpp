@@ -174,6 +174,8 @@ public:
         const int controls[]={Position,Hardness,Pressure};
         return controls[j-1];
     }
+    pm::ui::KeyEditor keyEditor;
+    pm::play::Book book()const{return Executions::book(depths,2);}
     float depths[total]{};
     int depthCC(int id)const{
         return Depths::depth(id)?int(depths[Depths::map(id)])-1:controller(routes,id);
@@ -184,6 +186,7 @@ public:
     bool picking=false;
     float get(int i)const{return i>=depthStart?depths[i]:i>=mapStart?float(routes[i-mapStart]):values[i];}
     template<class Write>void type(unsigned key,Write write){
+        if(keyEditor.type(key,input,book(),write)){dirty=true;return;}
         input.key(key,[&](int i,float v){
             if(i>=entry)aim(padControl.part,i-entry,v);
             else write(i,clean(i,v));
@@ -296,6 +299,7 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
         if(drag==-3){
             editPoint(x,y,false,false,write);
             dirty=true;return;
@@ -329,6 +333,14 @@ public:
     int down(int x,int y,bool right, Write write) {
         dirty=true;
         input.cancel();
+        if(!picking){
+            if(int midi=keyboard().configAt(x,y);midi>=0){
+                keyEditor.choose(midi,action(midi)<0?selected:action(midi)/strokes);
+                pointPad.open=false;
+                return -1;
+            }
+            if(keyEditor.down(x,y,right,input,book(),write))return -1;
+        }
         if(picking){
             picking=false;
             for(int k=0;k<6;++k)if(kit(k).contains(x,y))load(presetOrder[k],write);
@@ -458,6 +470,7 @@ public:
         return first+n;
     }
     int up(int x,int y) {
+        keyEditor.drag=-1;
         int note=endPiano(x,y);
         if (rotating && pressed>=0 && std::abs(x-initialX)+std::abs(y-initialY)<=4)
         {
@@ -474,7 +487,7 @@ public:
             }
         }
         padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
-        return note==stop || action(note)>=0 ? note : -1;
+        return note==stop || action(note)>=0 || book().route(note).assigned() ? note : -1;
     }
 };
 } // namespace chispa

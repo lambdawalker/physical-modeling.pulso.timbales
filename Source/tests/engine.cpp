@@ -239,6 +239,22 @@ void performance() {
                busy?"dense":"idle",elapsed*25,sizeof(Engine),sum);
     }
 }
+static void executionKeys(){
+    Engine e;
+    pm::play::Route destination{1,0};
+    int mapped=Executions::first+pm::play::Book::keys+126;
+    e.set(mapped,destination.code());
+    assert(e.get(mapped)==destination.code());
+    std::vector<float> l(16000),r(16000);float* pair[]={l.data(),r.data()};
+    auto event=hit(0,126);e.render(pair,16000,&event,1,48000);
+    double energy=0;
+    for(int i=0;i<16000;i++)energy+=l[i]*l[i]+r[i]*r[i];
+    assert(std::isfinite(energy)&&energy>0);
+    e.set(mapped,1);e.activate();
+    e.render(pair,16000,&event,1,48000);
+    for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);
+}
 int main() {
+    executionKeys();
     sound(); editor(); performance();
 }

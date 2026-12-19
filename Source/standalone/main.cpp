@@ -8,6 +8,7 @@
 #endif
 #include "../Engine.hpp"
 #include "../Draw.hpp"
+#include <pm/play/standalone.hpp>
 #include <SDL.h>
 #include <atomic>
 #include <memory>
@@ -32,7 +33,9 @@ struct Audio {
             if (note==stop) silence=1;
             return;
         }
-        queue[cursor%capacity]={0,3,{0x90,uint8_t(note),uint8_t(action(note)<0?108:panel.targets[action(note)/strokes].velocity)}};
+        auto route=panel.book().route(note);
+        int part=route.assigned()?route.part:action(note)<0?-1:action(note)/strokes;
+        queue[cursor%capacity]={0,3,{0x90,uint8_t(note),uint8_t(part<0?108:panel.targets[part].velocity)}};
         write=cursor+1;
     }
     static void callback(void* ptr, Uint8* data, int size) {
@@ -86,6 +89,12 @@ int main(int argc,char** argv) {
         p.feedback(i,value);
         audio->controls[i]=p.get(i);
     };
+    pm::play::LocalMap<Executions> layout;
+    if(!test){
+        char* folder=SDL_GetPrefPath("Pulso","Chispa");
+        layout.load(folder,write);
+        SDL_free(folder);
+    }
     SDL_PauseAudioDevice(device,0);
     Uint32 start=SDL_GetTicks();
     if (test) audio->play(p.letter('q',true),p);
@@ -167,6 +176,7 @@ int main(int argc,char** argv) {
         SDL_Delay(15);
     }
     SDL_CloseAudioDevice(device);
+    if(!layout.save(p.book()))SDL_Log("Could not save execution profiles");
     SDL_DestroyWindow(window);
     SDL_Quit();
     return test && !audio->hits[0].load() ? 1 : 0;

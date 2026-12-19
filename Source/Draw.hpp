@@ -339,8 +339,8 @@ class Draw {
             if(k<0)return {n,0,nullptr,false,true};
             const auto& f=panel.flashes[k/8];
             char key=n==first+k?char(std::toupper(keys[k])):0;
-            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.stroke()==k%8,k/8==panel.selected};
-        });
+            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.stroke()==k%8,k/8==panel.selected,k/8};
+        },panel.book(),panel.keyEditor.note,panel.selected);
     }
     void header(bool multi){
         pm::ui::brand(g,"CHISPA",presetNames[panel.preset]);
@@ -375,7 +375,8 @@ public:
 #endif
         if(!panel.picking){
             stage();
-            if(panel.surfaceMode&&panel.pointPad.open)
+            if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
+            else if(panel.surfaceMode&&panel.pointPad.open)
                 panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected),true);
             else controls();
         }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <pm/play/execution.hpp>
 #include <pm/dsp/performance.hpp>
 #include <algorithm>
 #include <array>
@@ -29,7 +30,9 @@ enum ParameterId {
 };
 enum {TargetX=depthStart,TargetY,Velocity};
 using Depths=pm::dsp::DepthBank<depthStart,1,LowTune,LowDecay,LowLevel,LowPan,HighTune,HighDecay,HighLevel,HighPan,Hardness,Pressure,Shell,TargetX,TargetY,Velocity>;
-constexpr int pointShape=Depths::end,total=pointShape+1;
+constexpr int pointShape=Depths::end;
+using Executions=pm::play::Library<pm::play::Chispa,pointShape+1>;
+constexpr int total=Executions::end;
 constexpr int depthId(int i){return i==Position?int(Scatter):Depths::id(i);}
 
 // Stored IDs follow release order, independent of button order.
@@ -85,7 +88,8 @@ constexpr Patch defaults = [] {
     return p;
 }();
 inline float clean(int i, float v) {
-    if(i==pointShape)return std::isfinite(v)?std::clamp(std::round(v),0.f,2.f):0;
+    if(i>=Executions::first)return i<total?Executions::clean(i,v):0;
+    if(i==pointShape)return std::isfinite(v)?std::clamp(std::round(v),0.f,1.f):0;
     if(i>=depthStart)return Depths::clean(i,v);
     if(i>=pointMeter)return std::isfinite(v)?std::clamp(std::round(v),0.f,49152.f):0;
     if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
