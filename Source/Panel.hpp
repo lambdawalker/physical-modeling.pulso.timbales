@@ -83,7 +83,7 @@ class Panel:public pm::ui::PairPiano {
                 }
                 return pulso::art::detail::ContactPoint{int(p.face),p.x/127.f,p.y/127.f};
             };
-            pose.preview[d]=decode(surfaceMode&&d==selected?t.aim.point:xy::Location{});
+            pose.preview[d]=decode(!keyEditor.open()&&surfaceMode&&d==selected?t.aim.point:xy::Location{});
             pose.rest[d]=decode(t.rest);
             pose.strike[d]=decode(pose.hits[d].age<.42f?t.last:xy::Location{});
         }
@@ -346,10 +346,14 @@ public:
         if(!picking){
             if(int midi=keyboard().configAt(x,y);midi>=0){
                 keyEditor.choose(midi,action(midi)<0?selected:action(midi)/strokes);
-                pointPad.open=false;
+                pointPad.open=false;rebuild();
                 return -1;
             }
-            if(keyEditor.down(x,y,right,input,book(),write))return -1;
+            bool editing=keyEditor.open();
+            bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
+            bool handled=keyEditor.down(x,y,right,input,book(),write,viewControl);
+            if(editing&&!keyEditor.open())rebuild();
+            if(handled)return -1;
         }
         if(picking){
             picking=false;

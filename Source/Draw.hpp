@@ -174,6 +174,13 @@ class Draw {
     struct Brush final : theme::Brush {
         Draw& owner;
         explicit Brush(Draw& d):owner(d){}
+        void tint(Rect r,unsigned rgb,int opacity)override{
+#ifdef CHISPA_PORTABLE_UI
+            owner.c.tintRect(r,rgb,opacity);
+#else
+            owner.box(r,rgb,0,opacity/255.);
+#endif
+        }
         void fill(Rect r,unsigned rgb,int radius)override{
             if(r.w>0&&r.h>0)owner.box(r,rgb,std::min(radius,std::min(r.w,r.h)/2));
         }
@@ -243,6 +250,11 @@ class Draw {
             panel.scene.paint(c,false);
 #endif
             drum(0); drum(1);
+        }
+        if(pose.threeD&&panel.keyEditor.open()){
+            panel.keyEditor.legend(g,panel.book(),438);
+            g.text(32,471,"Drag to position   /   MMB orbit   /   Shift + MMB pan   /   Wheel zoom",muted,pm::ui::regular);
+            return;
         }
         if(panel.surfaceMode){
             auto& t=panel.targets[panel.selected];
@@ -375,7 +387,18 @@ public:
 #endif
         if(!panel.picking){
             stage();
-            if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
+            if(panel.keyEditor.open()){
+                auto& editor=panel.keyEditor;
+                if(panel.pose.threeD){
+                    editor.project(g,viewport,panel.book(),[&](auto& guide,pm::play::Kind){
+                        art::Mesh mesh;
+                        mesh.capture=true;
+                        mesh.build(panel.pose);
+                        guide.patches(mesh,pm::play::Chispa);
+                    });
+                }else editor.guide.clear();
+                editor.paint(g,panel.input,panel.book());
+            }
             else if(panel.surfaceMode&&panel.pointPad.open)
                 panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected),true);
             else controls();
