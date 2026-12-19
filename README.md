@@ -45,7 +45,7 @@ Click either 3D drum or turn on **Surface**. Select **Head**, **Rim** or **Shell
 
 Send coordinates (0–127) before note 36 or 44 on the same channel. Either axis alone starts on Head. The center is 64,64. Head corners project onto the edge. X wraps behind the drum on metal surfaces. Velocity controls force. Explicit points bypass position scatter. CC20 or CC121 returns that channel to the original stroke mapping. A learned assignment takes precedence.
 
-**Place damper** lets you click the head to move the resting hand without striking. Adjust Damp X/Y or send CC106/107 on channel 1 for hembra or 2 for macho. Pressure or CC1 sets the damping strength. Right-click the placement button to clear that hand, or send CC121 on its channel. **Record MIDI** captures surface hits and placements at 120 BPM. **Stop & save** replaces `~/.chispa/surface.mid`.
+**Place damper** lets you click the head to move the resting hand without striking. Adjust Damp X/Y or send CC106/107 on channel 1 for hembra or 2 for macho. Pressure or CC1 sets the damping strength. Right-click the placement button to clear that hand, or send CC121 on its channel. **Record MIDI** captures surface hits, pressure and placements at 120 BPM. **Stop & save** replaces `~/.chispa/surface.mid`.
 
 ## Move around the pair
 

@@ -60,6 +60,11 @@ int main(int argc,char** argv) {
     panel.down(placeButton.cx(),placeButton.cy(),false,edit);
     panel.down(206,230,false,edit);
     assert(panel.up(206,230)<0 && panel.sendTouch && !panel.pending.velocity);
+    panel.record();
+    auto& events=panel.take.events;
+    assert(events.size()==3&&events[0].number==1&&events[1].number==106&&events[2].number==107);
+    panel.feedback(Pressure,100);
+    assert(events.back().number==1&&events.back().value==127);
     for(int i=0;i<3;i++){
         panel.sendTouch=false;
         panel.down(Pad::area(i).cx(),Pad::area(i).cy(),false,edit);
@@ -69,6 +74,9 @@ int main(int argc,char** argv) {
         assert(panel.targets[0].last==panel.pending.aim.point);
         Draw(output,panel,{1120,800});
     }
+    assert(events.size()==19&&events[14].number==104&&events[14].value==127);
+    assert(events[15].number==102&&events[16].number==103&&events[17].number==first);
+    assert(!pm::midi::encodeTrack(events,panel.take.bpm).empty());
     panel.down(views[0].cx(),views[0].cy(),false,edit);
     assert(!panel.pose.threeD);
     Draw(output,panel,{1120,800},true);

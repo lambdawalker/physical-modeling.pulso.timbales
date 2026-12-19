@@ -93,7 +93,13 @@ public:
     xy::Location picked{};
     pm::ui::HandTake take;
     void record(){
-        if(!take.bpm){take.begin(120);return;}
+        if(!take.bpm){
+            take.begin(120);
+            take.pressure(0,values[Pressure]);
+            for(int d=0;d<maxSlots;d++)if(targets[d].rest.face)
+                take.add({{targets[d].rest},d,0,0},0,false);
+            return;
+        }
 #ifdef _WIN32
         auto home=std::getenv("USERPROFILE");
 #else
@@ -113,6 +119,8 @@ public:
     void place(int d){
         pending={{targets[d].rest},d,0,0};sendTouch=true;
         take.add(pending,0,false);
+        // Clearing the hand sends CC121, which also resets global pressure.
+        if(!pending.aim.point.face)take.pressure(0,values[Pressure]);
         rebuild();
     }
     void strike(int d,int art){
@@ -219,6 +227,7 @@ public:
         }else if (i<count) {
             if (values[i]==v) return;
             values[i]=v;
+            if(i==Pressure)take.pressure(0,v);
             if(i==Body){
                 updatePose();
                 for(int k=0;k<5;++k)if(presets[k][Body]==v)preset=k;
@@ -310,10 +319,11 @@ public:
                 if(Pad::fire.contains(x,y))strike(selected,right?Muted:Open);
                 return -1;
             }
-            if(recordButton.contains(x,y))record();
+            if(recordButton.contains(x,y)){record();return -1;}
             if(placeButton.contains(x,y)){
                 if(right){t.placing=false;t.rest={};place(selected);}
                 else t.placing=!t.placing;
+                return -1;
             }
             for(int j=0;j<2;j++){
                 auto dial=restDial(j);
