@@ -1,5 +1,7 @@
 # Chispa
 
+**[▶ Play Chispa in your browser](https://lambdawalker.github.io/physical-modeling.pulso.timbales/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases/latest)
+
 [Open the Chispa guide](https://lambdawalker.github.io/physical-modeling.pulso.timbales/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
 Chispa is a physically modeled pair of timbales for Linux, Windows and macOS. The larger hembra sits on the left and the higher macho on the right. Every sound comes from the stick contact, head, hoop and metal shell. No samples or network access are required.
@@ -189,12 +191,12 @@ Open **Outputs**, leave **Independent outs** on and click the route name. Each n
 
 Select **Live stage** on the current strip to activate B. If the host shows fewer than 5 pairs, rescan Multi and enable the additional returns. To restore the older split layout, select **By instrument**.
 
-[Physical model](docs/Model.md) · [Controls and IR formats](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/2b2ed121736c51c08cf9d3dbe2f2490e0f781235/docs/Modeling.md) · [Compare takes in Escenario](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/escenario.md#compare-and-listen)
+[Physical model](docs/Model.md) · [Controls and IR formats](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/21920f1e46a2ba8a10c1e51193df11b047265f42/docs/Modeling.md) · [Compare takes in Escenario](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/escenario.md#compare-and-listen)
 
 ## CLAP and browser builds
 
 The shared build produces stereo and Multi CLAP alongside VST3 (`make -C Source clap-versioned` and `make -C Source MULTI=1 clap-versioned`). Installers include CLAP in the platform standard location; separate CLAP ZIPs are also produced.
 
-For the browser build, activate Emscripten 4.0.22 and run `scripts/web.sh --sdk /path/to/webaudiomodules-sdk`. Serve `dist/web/Chispa` over HTTPS or localhost, then open `index.html`. Compatible WAM 2 hosts load `index.js`. This first web edition has stereo audio, MIDI, parameter controls and version-specific JSON presets; native 3D editing and imported impulse responses are not yet exposed. See [web build details](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/2b2ed121736c51c08cf9d3dbe2f2490e0f781235/docs/Web.md).
+For the browser build, activate Emscripten 4.0.22 and run `scripts/web.sh --sdk /path/to/webaudiomodules-sdk`. Serve `dist/web/Chispa` over HTTPS or localhost, then open `index.html`. Compatible WAM 2 hosts load `index.js`. This first web edition has stereo audio, MIDI, parameter controls and version-specific JSON presets; native 3D editing and imported impulse responses are not yet exposed. See [web build details](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/21920f1e46a2ba8a10c1e51193df11b047265f42/docs/Web.md).
 
 After the Pages workflow deploys this revision, [play Chispa in your browser](https://lambdawalker.github.io/physical-modeling.pulso.timbales/play/).
