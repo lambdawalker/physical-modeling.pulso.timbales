@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "vendor/pulso/common/include/pm/dsp/studio.hpp"
+#include "vendor/pulso/common/include/pm/dsp/radiation.hpp"
 #include <atomic>
 #include "Drum.hpp"
 #include <pm/audio/outputs.hpp>
@@ -56,6 +57,8 @@ class Engine {
         }
         double r=drums[d].strike(stroke,value/127.,offsets.read(Hardness,patch[Hardness],specs)*.01,
             aim<0 ? patch[Position]*.01 : aim,patch[Scatter]*.01,point,mutedContact);
+        studio.emit(d,pm::acoustic::drum(d?17.78:16.51,16,point.face,
+            point.face?point.x/127.:.5,point.face?point.y/127.:.5-.5*r,d?18:-18));
         hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|stroke);
     }
     void message(const uint8_t* data) {
@@ -192,16 +195,17 @@ public:
                 send+=x;
                 if (multi) {
                     auto pair=buses.voice(d);
-                    pair.left[i]=limit(a*current[Master]);
-                    pair.right[i]=limit(b*current[Master]);
+                    a*=current[Master];b*=current[Master];studio.limit(a,b,d);
+                    pair.left[i]=limit(a);
+                    pair.right[i]=limit(b);
                 } else { l+=a; r+=b; }
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
             studio.wet.add(send,wl,wr);
             auto pair=multi ? buses.wet() : buses.voice(0);
-            pair.left[i]=limit((l+wl)*current[Master]);
-            pair.right[i]=limit((r+wr)*current[Master]);
+            l=(l+wl)*current[Master];r=(r+wr)*current[Master];studio.limit(l,r);
+            pair.left[i]=limit(l);pair.right[i]=limit(r);
         }
     }
 };

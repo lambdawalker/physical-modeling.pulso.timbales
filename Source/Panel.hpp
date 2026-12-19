@@ -87,7 +87,9 @@ class Panel:public pm::ui::PairPiano {
             pose.rest[d]=decode(t.rest);
             pose.strike[d]=decode(pose.hits[d].age<.42f?t.last:xy::Location{});
         }
-        scene.update(pose); dirty=true;
+        auto m=studioPanel.pair();
+        studioPanel.place(pose,0,m.angle,m.distance,int(m.type),{35,8,18},1./17,.68);
+        scene.update(pose);dirty=true;
     }
 public:
     pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f};
