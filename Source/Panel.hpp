@@ -92,7 +92,7 @@ class Panel:public pm::ui::PairPiano {
         scene.update(pose);dirty=true;
     }
 public:
-    pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f};
+    pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f,pm::model::steel,total+int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1))};
     bool stripVisible()const{return !picking&&!(surfaceMode&&pointPad.open)&&!keyEditor.open();}
     pm::ui::MicStrip micStrip()const{
         return studioPanel.pair();

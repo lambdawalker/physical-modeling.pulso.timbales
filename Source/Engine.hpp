@@ -49,6 +49,17 @@ class Engine {
                                   depths.active[depthId(TargetY)],shape);
             }
         }
+        auto& response=drums[d].responseModel;
+        if(stroke!=Choke&&studio.options.kind!=pm::model::legacy){
+            auto g=studio.perform(d);
+            response=studio.emitters[d].response;
+            if(response.restart)drums[d].separate();
+            g.power*=response.drive;value=g.velocity(value);
+            if(point.face){point.x=g.shift(point.x,g.dx);point.y=g.shift(point.y,g.dy);}
+            else offsets.delta[Position]+=g.dy;
+            offsets.delta[Hardness]-=response.soft*55+g.tilt*15;
+            if(studio.options.linked())drums[1-d].sympathize(.009*value/127.);
+        }
         const bool mutedContact=stroke==Muted&&point.face;
         if(stroke!=Choke&&point.face){
             if(point.face==contact::shell)stroke=Cascara;
@@ -56,7 +67,7 @@ class Engine {
             else if(stroke==Rim||stroke==Cascara)stroke=Open;
         }
         double r=drums[d].strike(stroke,value/127.,offsets.read(Hardness,patch[Hardness],specs)*.01,
-            aim<0 ? patch[Position]*.01 : aim,patch[Scatter]*.01,point,mutedContact);
+            aim<0 ? offsets.read(Position,patch[Position],specs)*.01 : aim,patch[Scatter]*.01,point,mutedContact);
         studio.emit(d,pm::acoustic::drum(d?17.78:16.51,16,point.face,
             point.face?point.x/127.:.5,point.face?point.y/127.:.5-.5*r,d?18:-18));
         hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|stroke);
@@ -164,6 +175,7 @@ public:
         }
         if(uiCommand.exchange(0)==uiStop)resetSound();
         studio.prepareAll(rate);
+        for(int d=0;d<2;d++)drums[d].responseModel.update(studio.options,d,rate);
         unsigned e=0;
         for (unsigned i=0; i<frames; ++i) {
             // Tune before excitement, including the first hit of a session.
@@ -190,10 +202,17 @@ public:
                 double x=drums[d].tick(std::max(wheel,live(d,Pressure)*.01), live(d,Shell)*.01)
                          *live(d,4*d+2)*.0046;
                 double pan=live(d,4*d+3)*.01;
-                x=studio.process(d,x);
+                x=studio.process(d,x,drums[d].radiation.scaled(live(d,4*d+2)*.0046));
                 double a=x*std::sqrt(.5-.5*pan), b=x*std::sqrt(.5+.5*pan);
                 send+=x;
-                if (multi) {
+                if(multi&&studio.options.split()){
+                    auto write=[&](int lane,double sample){
+                        double u=sample*current[Master]*std::sqrt(.5-.5*pan);
+                        double vout=sample*current[Master]*std::sqrt(.5+.5*pan);
+                        studio.limit(u,vout,lane);outputs[2*lane][i]=limit(u);outputs[2*lane+1][i]=limit(vout);
+                    };
+                    write(d,studio.capsuleA[d]);write(3+d,studio.capsuleB[d]);
+                }else if(multi) {
                     auto pair=buses.voice(d);
                     a*=current[Master];b*=current[Master];studio.limit(a,b,d);
                     pair.left[i]=limit(a);
@@ -202,7 +221,8 @@ public:
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
-            studio.wet.add(send,wl,wr);
+            studio.returns(send,wl,wr);
+            studio.monitor((send+.5*(wl+wr))*current[Master]);
             auto pair=multi ? buses.wet() : buses.voice(0);
             l=(l+wl)*current[Master];r=(r+wr)*current[Master];studio.limit(l,r);
             pair.left[i]=limit(l);pair.right[i]=limit(r);
