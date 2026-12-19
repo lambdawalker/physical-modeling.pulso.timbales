@@ -24,7 +24,7 @@ enum ParameterId {
     Hardness, Position, Scatter, Pressure, Shell, Room, Master, Body, count,
     LowHit = count, HighHit,
     // Append hidden CC assignments after both original output meters.
-    mapStart, total=mapStart+Body
+    mapStart, pointMeter=mapStart+Body, restMeter=pointMeter+maxSlots, total=restMeter+maxSlots
 };
 // Stored IDs follow release order, independent of button order.
 enum Pair { Large, Mini, Compact, Standard, Deep };
@@ -79,6 +79,7 @@ constexpr Patch defaults = [] {
     return p;
 }();
 inline float clean(int i, float v) {
+    if(i>=pointMeter)return std::isfinite(v)?std::clamp(std::round(v),0.f,49152.f):0;
     if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s = specs[i];
     v=std::isfinite(v) ? std::clamp(v,s.lo,s.hi) : s.initial;

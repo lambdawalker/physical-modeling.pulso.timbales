@@ -25,7 +25,19 @@ class Engine {
         room.setup(rate,1);
         clock=0;
     }
+    void strike(int d,int stroke,int value,contact::Location point={}) {
+        const bool mutedContact=stroke==Muted&&point.face;
+        if(stroke!=Choke&&point.face){
+            if(point.face==contact::shell)stroke=Cascara;
+            else if(point.face==contact::rim)stroke=point.y>=102?Rimshot:Rim;
+            else if(stroke==Rim||stroke==Cascara)stroke=Open;
+        }
+        double r=drums[d].strike(stroke,value/127.,patch[Hardness]*.01,
+            aim<0 ? patch[Position]*.01 : aim,patch[Scatter]*.01,point,mutedContact);
+        hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|stroke);
+    }
     void message(const uint8_t* data) {
+        int ch=data[0]&15;
         int status=data[0]&240, key=data[1], value=data[2];
         if (key>127 || value>127) return;
         if (status==0xb0) {
@@ -35,6 +47,17 @@ class Engine {
                     set(j,s.lo+(s.hi-s.lo)*value/127.f);
                     target[j]=j==Master?float(std::pow(10.,patch[j]*.05)):patch[j];
                     changed[j]=true;
+                    return;
+                }
+            }
+            if(input.control(ch,key,value))return;
+            if(ch<maxSlots){
+                if(key==121)drums[ch].place({});
+                if(key==106||key==107){
+                    auto point=drums[ch].rest;
+                    point.face=contact::head;
+                    if(key==106)point.x=value;else point.y=value;
+                    drums[ch].place(point);
                     return;
                 }
             }
@@ -49,26 +72,26 @@ class Engine {
         if (key==stop) { resetSound(); return; }
         int n=action(key);
         if (n<0) return;
-        int d=n/strokes;
-        double r=drums[d].strike(n%strokes,value/127.,patch[Hardness]*.01,
-            aim<0 ? patch[Position]*.01 : aim,patch[Scatter]*.01);
-        // 6-bit sequence, radius, velocity and stroke fit exactly in a float.
-        hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|(n%strokes));
+        strike(n/strokes,n%strokes,value,input.channels[ch].point);
     }
     static float limit(double x) {
         double a=std::abs(x);
         return float(a<=.75 ? x : std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    pm::engines::strike::StickInput input;
     Patch patch=defaults;
     Routes routes{};
     std::array<bool,Body> changed{};
     float get(unsigned i) const {
-        if(i>=mapStart)return i<total?routes[i-mapStart]:0;
+        if(i>=total)return 0;
+        if(i>=restMeter)return float(drums[i-restMeter].rest.pack());
+        if(i>=pointMeter)return float(drums[i-pointMeter].last.pack());
+        if(i>=mapStart)return routes[i-mapStart];
         return i<count ? patch[i] : hits[i-count];
     }
     void set(unsigned i, float value) {
-        if(i>=mapStart && i<total){
+        if(i>=mapStart && i<pointMeter){
             int code=int(clean(i,value));
             if(routes[i-mapStart]!=code){
                 routes[i-mapStart]=code;
@@ -94,7 +117,7 @@ public:
             rate=sr;
             smoothing=1-std::exp(-200/rate);
             std::copy(target.begin(),target.end(),current.begin());
-            serial=0; wheel=0; aim=-1;
+            serial=0; wheel=0; aim=-1;input.reset();
             resetSound();
         }
         unsigned e=0;
@@ -105,6 +128,10 @@ public:
                     drums[d].tune(current[4*d],current[4*d+1],int(patch[Body]));
             };
             if ((clock++&15)==0) tune();
+            if(!i)input.auditions.drain([&](const contact::Touch& tap){
+                if(tap.velocity)strike(tap.part,tap.art,tap.velocity,tap.aim.point);
+                else drums[tap.part].place(tap.aim.point);
+            });
             while (e<size && events[e].frame<=i) {
                 const auto& event=events[e++];
                 if (event.size==3) message(event.data);

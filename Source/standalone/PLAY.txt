@@ -44,3 +44,9 @@ All MIDI channels address the same pair. CC1 adds live hand pressure.
 CC120 and CC123 stop both drums and clear the room.
 
 https://github.com/lambdawalker/physical-modeling.pulso.timbales
+
+Click a 3D drum or choose Surface. Pick Head, Rim or Shell and adjust X, Y
+and Velocity beside the piano. Strike plays the selected point. Place damper
+lets you position the resting hand without a hit. Turn up Pressure to hear
+the difference. Right-click Place damper to clear. Record MIDI and Stop &
+save write surface gestures to ~/.chispa/surface.mid, replacing the last take.

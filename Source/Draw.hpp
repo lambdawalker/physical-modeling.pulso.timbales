@@ -225,6 +225,7 @@ class Draw {
             bool on=i==0?pose.threeD:i==1?pose.sticks:i==2 && pose.vibrate;
             g.button(r,names[i],on);
         }
+        g.button(surfaceButton,"Surface",panel.surfaceMode);
         if (pose.threeD) {
             panel.animate(now);
 #ifdef CHISPA_PORTABLE_UI
@@ -242,6 +243,23 @@ class Draw {
             panel.scene.paint(c,false);
 #endif
             drum(0); drum(1);
+        }
+        if(panel.surfaceMode){
+            auto& t=panel.targets[panel.selected];
+            g.button(placeButton,t.placing?"Aim strike":"Place damper",t.placing);
+            g.button(recordButton,panel.take.status,panel.take.bpm!=0);
+            for(int j=0;j<2;j++){
+                auto dial=restDial(j);
+                g.center({dial.knob.cx()-40,411,80,23},j?"Damp Y":"Damp X",ink,pm::ui::smallBold);
+                dial.paint(g,panel.input,Panel::entry+4+j,t.value(4+j),0,127,{},-1,0xb492fa);
+            }
+            char label[80];
+            snprintf(label,sizeof label,"%s    /    %s",parts[panel.selected],t.areaName(t.aim.point.face-1,false));
+            g.center({341,415,290,26},label,mint,pm::ui::bold);
+            g.center({341,442,290,24},t.placing?"Click the head to place the hand":
+                t.aim.point.face==xy::head?"X left to right    /    Y near to far":"X around    /    Y bottom to top",ink);
+            g.center({341,468,290,24},"Pressure controls damping",muted);
+            return;
         }
         int d=panel.flashes[1].start>panel.flashes[0].start;
         auto f=panel.flashes[d];
@@ -294,7 +312,8 @@ class Draw {
             text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
         }
         int current=panel.padIndex();
-        panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])));
+        if(panel.surfaceMode)panel.padControl.paint(g,panel.input,Panel::entry,panel.targets[panel.selected]);
+        else panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])));
         panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
             constexpr const char* symbols[]={"O","C","E","RS","Ca","R","M","X"};
             int k=action(n);

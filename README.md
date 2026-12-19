@@ -33,6 +33,20 @@ Start with **Q** or MIDI **36**. Listen to the free ring. Tap **T** on the shell
 | Muted | U · 42 | J · 50 | Strike with the hand resting on the head |
 | Choke | I · 43 | K · 51 | Rapid damping without an attack |
 
+## Strike surfaces
+
+Click either 3D drum or turn on **Surface**. Select **Head**, **Rim** or **Shell**, then adjust X, Y and Velocity beside the piano and press **Strike**. Each drum remembers its own target. Teal marks the target, amber the impact. Click **Surface** again for the original articulation controls.
+
+| CC104 | Area | X · CC102 | Y · CC103 |
+|---|---|---|---|
+| 0–42 | Head | Left to right | Near to far |
+| 43–84 | Rim | Around the hoop | Bottom to lip, blending into rimshot |
+| 85–127 | Shell | Around the body | Bottom to top, for cáscara |
+
+Send coordinates (0–127) before note 36 or 44 on the same channel. Either axis alone starts on Head. The center is 64,64. Head corners project onto the edge. X wraps behind the drum on metal surfaces. Velocity controls force. Explicit points bypass position scatter. CC20 or CC121 returns that channel to the original stroke mapping. A learned assignment takes precedence.
+
+**Place damper** lets you click the head to move the resting hand without striking. Adjust Damp X/Y or send CC106/107 on channel 1 for hembra or 2 for macho. Pressure or CC1 sets the damping strength. Right-click the placement button to clear that hand, or send CC121 on its channel. **Record MIDI** captures surface hits, pressure and placements at 120 BPM. **Stop & save** replaces `~/.chispa/surface.mid`.
+
 ## Move around the pair
 
 Drag in the [3D view](Screenshots/Orbit.png) to orbit and tilt. Use the mouse wheel or the − and + buttons to zoom. Reset view restores the camera. **Sticks** and **Vibration** independently toggle the [strike animation](Screenshots/Strike.png). **3D** switches to the lower-cost flat view. Camera and animation settings are local to the window. They never change sound or panning.

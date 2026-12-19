@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "Controls.hpp"
+#include <pm/engines/strike/aim.hpp>
+#include <pm/engines/strike/excitation.hpp>
 #include <pm/dsp/resonators.hpp>
 #include <pm/dsp/variation.hpp>
 
 namespace chispa {
+namespace contact=pm::engines::strike::hand;
 namespace model {
 constexpr double pi = std::numbers::pi;
 
@@ -81,6 +84,11 @@ static_assert(std::size(strikes) == Choke);
 } // namespace model
 
 class Drum {
+    double loss[model::heads]{};
+    static double angular(int i,double phi) {
+        int order=model::head[i].order;
+        return i==2 ? std::sin(phi) : std::cos(order*phi+.31*(i%4)*order);
+    }
     pm::dsp::BoundedMembraneMode modes[model::modes]{};
     model::Contact contacts[4]{};
     unsigned next=0, remaining=0;
@@ -91,6 +99,20 @@ class Drum {
     bool muted=false, choked=false;
 
 public:
+    contact::Location last{},rest{};
+    void place(contact::Location point) {
+        rest=point;
+        if(!rest.face)return;
+        contact::Disk disk(rest);
+        double x=std::min(63.999,disk.radius()*64);
+        int k=int(x);
+        for(int i=0;i<model::heads;i++){
+            auto& table=model::shapes[i];
+            double radial=std::lerp(table[k],table[k+1],x-k)/model::head[i].weight;
+            double movement=radial*angular(i,disk.angle());
+            loss[i]=.15+3.5*movement*movement;
+        }
+    }
     void prepare(double sr, int part) {
         *this = Drum{};
         rate = sr;
@@ -125,7 +147,9 @@ public:
             modes[i].tune(hz*ratio,seconds*m.lifetime,rate,65+7*m.ratio);
         }
     }
-    double strike(int stroke, double v, double hardness, double position, double scatter) {
+    double strike(int stroke, double v, double hardness, double position, double scatter,
+                  contact::Location point={},bool mutedContact=false) {
+        last=stroke==Choke?contact::Location{}:point;
         using namespace model;
         if (stroke == Choke) {
             choked=true;
@@ -134,14 +158,38 @@ public:
             return 0;
         }
         choked=false;
-        if (stroke!=Cascara && stroke!=Rim) muted=stroke==Muted;
+        if(mutedContact)muted=true;
+        else if (stroke!=Cascara && stroke!=Rim) muted=stroke==Muted;
         auto s = strikes[stroke];
         seed = seed*1664525u+1013904223u;
         const double draw=seed/2147483648.-1.;
-        const double offset=scatter*draw;
-        const double r=stroke==Open
+        const double offset=point.face?0:scatter*draw;
+        double r=stroke==Open
             ? .04+.84*pm::dsp::varied(position,0,1,scatter*100,draw)
             : pm::dsp::varied(s.radius,0,.99,scatter*100,draw);
+        double phi=0,overlap=0;
+        if(point.face==contact::head){
+            contact::Disk disk(point);
+            r=.99*disk.radius();
+            phi=disk.angle();
+            overlap=pm::engines::strike::edgeOverlap(1-r,.10-.047*hardness);
+            s.hoop+=overlap*.38;
+            s.click+=overlap*.035;
+        }else if(point.face){
+            phi=contact::tau*(point.x/127.-.5);
+            double y=point.y/127.;
+            if(point.face==contact::rim){
+                // The last fifth of the hoop rolls onto the membrane.
+                overlap=pm::engines::strike::edgeOverlap(1-y,.22);
+                s.skin=.16+overlap*1.08;
+                s.hoop=.62+.07*overlap;
+                r=.97-.35*overlap;
+            }else{
+                r=.96;
+                s.side*=.87+.13*y;
+                s.skin*=.55+.65*y;
+            }
+        }
         const double impulse = v*(.36+.64*v);
         const double hard = .12+.66*hardness+.22*v;
         const double steel = s.side+s.hoop;
@@ -157,9 +205,13 @@ public:
                 auto& shape = shapes[i];
                 weight = s.skin*std::lerp(shape[k],shape[k+1],x-k)*
                          (1-(1-hard)*.083*(head[i].ratio-1));
+                if(point.face)weight*=angular(i,phi);
             } else {
                 auto m = metal[i-heads];
                 weight = (s.side*m.side+s.hoop*m.hoop)*(1+.19*offset*(i%2?1:-1));
+                if(point.face==contact::rim||point.face==contact::shell)
+                    weight*=contact::wallMode(point,i-heads);
+                else if(point.face)weight*=.84+.16*std::cos((i-heads+2)*phi);
             }
             if (i>0 && i<heads && stroke!=Edge) {
                 // The close pickup on the large pair favors the lowest head mode.
@@ -193,7 +245,8 @@ public:
         bend *= relax;
         early *= relax;
         double skin=0, metal=0;
-        for (int i=0; i<model::heads; ++i) skin += modes[i].tick(damping+early,bend);
+        for (int i=0; i<model::heads; ++i) skin += modes[i].tick(
+            (rest.face&&!choked?damping*loss[i]:damping)+early,bend);
         // One-way transfer through the bearing edge, with no feedback loop.
         modes[model::heads].y -= 23/rate*skin;
         for (int i=model::heads; i<model::modes; ++i)
