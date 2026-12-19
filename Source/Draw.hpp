@@ -270,7 +270,7 @@ class Draw {
             snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
             text(stageX,449,msg,15,accents[n/8],1,true,a>0 ? std::min(1.,a*4) : 1.);
         } else text(stageX,449,"Play the head, hoop or shell",15,ink,1,true);
-        text(stageX,482,pose.threeD ? "Drag to rotate    ·    Wheel to zoom    ·    Right-click to mute"
+        text(stageX,482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
             : "Right-click a drum to mute    ·    Drag piano to scroll",13,muted,1);
     }
     void controls(){
@@ -381,6 +381,7 @@ public:
             else controls();
         }
         triggers();header(multi);
+        if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef CHISPA_PORTABLE_UI
         cairo_restore(c);
 #endif

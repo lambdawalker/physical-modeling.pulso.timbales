@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/studio.hpp"
 #include <atomic>
 #include "Drum.hpp"
 #include <pm/audio/outputs.hpp>
@@ -26,6 +27,7 @@ class Engine {
     float hits[maxSlots]{};
 
     void resetSound() {
+        studio.clear();studio.prepareAll(rate);
         for(int d=0;d<2;++d)offset[d].reset(d);
         for (int d=0; d<maxSlots; ++d) {
             drums[d].prepare(rate,d);
@@ -108,6 +110,7 @@ class Engine {
         return float(a<=.75 ? x : std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    pm::dsp::studio::Rack<2> studio{.91,1.02,.78};
     pm::engines::strike::StickInput input;
     Patch patch=defaults;
     Routes routes{};
@@ -157,6 +160,7 @@ public:
             resetSound();
         }
         if(uiCommand.exchange(0)==uiStop)resetSound();
+        studio.prepareAll(rate);
         unsigned e=0;
         for (unsigned i=0; i<frames; ++i) {
             // Tune before excitement, including the first hit of a session.
@@ -183,6 +187,7 @@ public:
                 double x=drums[d].tick(std::max(wheel,live(d,Pressure)*.01), live(d,Shell)*.01)
                          *live(d,4*d+2)*.0046;
                 double pan=live(d,4*d+3)*.01;
+                x=studio.process(d,x);
                 double a=x*std::sqrt(.5-.5*pan), b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if (multi) {
@@ -193,6 +198,7 @@ public:
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            studio.wet.add(send,wl,wr);
             auto pair=multi ? buses.wet() : buses.voice(0);
             pair.left[i]=limit((l+wl)*current[Master]);
             pair.right[i]=limit((r+wr)*current[Master]);
