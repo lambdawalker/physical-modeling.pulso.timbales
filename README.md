@@ -16,6 +16,14 @@ Drag the amber center up or down to change a value. Drag the teal outer ring to 
 
 Use Gesture, Position, Stick hardness and Pressure to the left of the piano. In Surface mode you get Gesture, X, Y and Pressure. Adjust velocity and the two drum decays in the main panel.
 
+### Surface point
+
+Open Surface and drag the amber point beside the piano. Click X or Y to type a coordinate. The arrow opens a larger view with separate sliders for X and Y variation. Click either teal percentage to type it or its badge to assign a controller. Right-click the pad to center it. Right-click a slider to reset that axis.
+
+Choose the ellipse for a rounded area or the rectangle for independent X and Y movement. The cross varies one axis at a time. The teal area stays within the current surface. Set one slider to zero to move along a line, or both to zero to repeat the same target. Press Strike to hear the point. MIDI notes use the incoming coordinates for their channel.
+
+![Expanded XY control with a 25% horizontal and 35% vertical radius](Screenshots/SurfacePoint.png)
+
 ## Play
 
 Open **Chispa** in your DAW for MIDI and automation. For a quick audition with the mouse or computer keyboard, start the standalone app. See [downloads and installation](#downloads-and-installation) for your platform.

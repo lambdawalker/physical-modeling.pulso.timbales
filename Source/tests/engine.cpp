@@ -205,6 +205,10 @@ void editor() {
         enter(velocityDial().value,"112");
         assert(p.targets[p.selected].velocity==112);
         enter(velocityDial(true).value,"12");assert(p.get(depthId(Velocity))==12);
+        p.surfaceMode=true;
+        enter(pm::ui::PointPad::number(0),"93");
+        assert(p.targets[p.selected].value(0)==93);
+        p.surfaceMode=false;
         enter(control(Master).value,"-6.5");assert(p.values[Master]==-6.5f);
         enter(control(Scatter).value,"25");assert(p.values[Scatter]==25);
         enter(control(Scatter).value,"0");assert(!p.values[Scatter]);

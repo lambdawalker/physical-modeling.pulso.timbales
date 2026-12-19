@@ -29,7 +29,7 @@ enum ParameterId {
 };
 enum {TargetX=depthStart,TargetY,Velocity};
 using Depths=pm::dsp::DepthBank<depthStart,1,LowTune,LowDecay,LowLevel,LowPan,HighTune,HighDecay,HighLevel,HighPan,Hardness,Pressure,Shell,TargetX,TargetY,Velocity>;
-constexpr int total=Depths::end;
+constexpr int pointShape=Depths::end,total=pointShape+1;
 constexpr int depthId(int i){return i==Position?int(Scatter):Depths::id(i);}
 
 // Stored IDs follow release order, independent of button order.
@@ -85,6 +85,7 @@ constexpr Patch defaults = [] {
     return p;
 }();
 inline float clean(int i, float v) {
+    if(i==pointShape)return std::isfinite(v)?std::clamp(std::round(v),0.f,2.f):0;
     if(i>=depthStart)return Depths::clean(i,v);
     if(i>=pointMeter)return std::isfinite(v)?std::clamp(std::round(v),0.f,49152.f):0;
     if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;

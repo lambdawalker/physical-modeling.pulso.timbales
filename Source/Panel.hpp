@@ -154,6 +154,22 @@ public:
         return mesh.articulation(hit.first);
     }
     Patch values=defaults;
+    pm::ui::PointPad pointPad{.shortView=true};
+    pm::ui::PointPad::Data pointData(int d)const{
+        auto axis=[&](int j){
+            int var=depthId(TargetX)+j;
+            return pm::ui::PointPad::Axis{entry+j,var,float(targets[d].value(j)),get(var),102+j,depthCC(var)};
+        };
+        return {d,pointShape,int(get(pointShape)),axis(0),axis(1)};
+    }
+    template<class Write>bool editPoint(int x,int y,bool start,bool right,Write write){
+        int d=start?selected:pointPad.part;
+        auto change=[&](int i,float v){if(i>=entry)aim(d,i-entry,v);else write(i,v);};
+        if(!start)return pointPad.move(x,y,pointData(d),change);
+        if(!pointPad.down(x,y,right,pointData(d),input,change))return false;
+        padControl.part=d;
+        return true;
+    }
     int quick(int j) const{
         const int controls[]={Position,Hardness,Pressure};
         return controls[j-1];
@@ -280,6 +296,10 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(drag==-3){
+            editPoint(x,y,false,false,write);
+            dirty=true;return;
+        }
         if(padControl.drag>=0){
             int j=padControl.drag;
             aim(padControl.part,j,padControl.turn.value(y,Surface::low(j),127));
@@ -322,9 +342,13 @@ public:
         }
         for(int j=0;j<2;++j)if(strip.cell(j).contains(x,y)){select(j,first);rebuild();return -1;}
         if(surfaceButton.contains(x,y)){
-            surfaceMode=!surfaceMode;
+            pointPad.open=false;surfaceMode=!surfaceMode;
             if(surfaceMode)pose.threeD=true;
             rebuild();return -1;
+        }
+        if(surfaceMode&&editPoint(x,y,true,right,write)){
+            if(pointPad.drag>=0)drag=-3;
+            return -1;
         }
         if(gestureDial().contains(x,y)){
             if(right)stroke[selected]=0;
@@ -354,16 +378,6 @@ public:
         if(surfaceMode){
             auto& t=targets[selected];
             if(Pad::frame.contains(x,y)){
-                for(int j=0;j<2;j++){
-                    auto outer=Pad::dial(j,true);
-                    if(!outer.contains(x,y))continue;
-                    int var=depthId(TargetX)+j;
-                    if(!outer.start(input,var,x,y,{"%"})){
-                        if(right)write(var,0);else{drag=var;turn={y,get(var)};}
-                    }
-                    return -1;
-                }
-                if(padControl.press(x,y,right,input,entry,selected,t)){rebuild();return -1;}
                 for(int j=0;j<3;j++)if(Pad::area(j).contains(x,y)){
                     t.aim.point.face=xy::Area(j+1);t.placing=false;
                     pose.pitch=j==0?1.13f:j==1?.48f:.17f;pose.yaw=0;pose.zoom=1;

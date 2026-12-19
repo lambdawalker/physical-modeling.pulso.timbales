@@ -320,7 +320,8 @@ class Draw {
         }
         int current=panel.padIndex();
         if(panel.surfaceMode){
-            panel.padControl.paint(g,panel.input,Panel::entry,panel.targets[panel.selected],nullptr,panel.depths,depthId(TargetX));
+            panel.padControl.paint(g,panel.targets[panel.selected]);
+            panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected));
             panel.gesture(g,current%8,strokes,strokeNames[current%8]);
         }
         else panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])),current%8,strokes);
@@ -372,7 +373,12 @@ public:
         cairo_translate(c,view.x(),view.y()); cairo_scale(c,view.scale(),view.scale());
         cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);
 #endif
-        if(!panel.picking){stage();controls();}
+        if(!panel.picking){
+            stage();
+            if(panel.surfaceMode&&panel.pointPad.open)
+                panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected),true);
+            else controls();
+        }
         triggers();header(multi);
 #ifndef CHISPA_PORTABLE_UI
         cairo_restore(c);

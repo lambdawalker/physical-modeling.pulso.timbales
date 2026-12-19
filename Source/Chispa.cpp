@@ -29,6 +29,12 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i==pointShape){
+            p.name="Point shape";p.symbol="point_shape";
+            p.hints=kParameterIsAutomatable|kParameterIsInteger;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=2;
+            return;
+        }
         if(i>=depthStart){
             int field=Depths::source(i);
             bool map=Depths::mapping(i);

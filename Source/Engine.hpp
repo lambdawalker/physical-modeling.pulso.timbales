@@ -8,6 +8,7 @@
 namespace chispa {
 using Buses = pm::audio::Outputs<maxSlots>;
 class Engine {
+    int shape=0;
     pm::dsp::LiveDepths<Depths> depths;
     pm::dsp::Offsets<Depths,count> offset[2];
     double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
@@ -36,8 +37,8 @@ class Engine {
             offsets.begin(patch,specs,depths.active);
             value=offsets.rng.midi(value,depths.active[depthId(Velocity)],1);
             if(point.face){
-                point.x=offsets.rng.midi(point.x,depths.active[depthId(TargetX)]);
-                point.y=offsets.rng.midi(point.y,depths.active[depthId(TargetY)]);
+                offsets.rng.point(point.x,point.y,depths.active[depthId(TargetX)],
+                                  depths.active[depthId(TargetY)],shape);
             }
         }
         const bool mutedContact=stroke==Muted&&point.face;
@@ -99,7 +100,8 @@ public:
     Routes routes{};
     std::array<bool,Body> changed{};
     float get(unsigned i) const {
-        if(i>=depthStart)return i<total?depths.patch[i]:0;
+        if(i==pointShape)return float(shape);
+        if(i>=depthStart)return i<Depths::end?depths.patch[i]:0;
         if(i>=total)return 0;
         if(i>=restMeter)return float(drums[i-restMeter].rest.pack());
         if(i>=pointMeter)return float(drums[i-pointMeter].last.pack());
@@ -107,6 +109,7 @@ public:
         return i<count ? patch[i] : hits[i-count];
     }
     void set(unsigned i, float value) {
+        if(i==pointShape){shape=int(clean(i,value));return;}
         if(i>=depthStart){depths.set(i,value);return;}
         if(i>=mapStart && i<pointMeter){
             int code=int(clean(i,value));
