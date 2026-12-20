@@ -377,6 +377,7 @@ class Draw {
 public:
 #ifdef CHISPA_PORTABLE_UI
     Draw(Portable& context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
+        if(pm::ui::browser::sceneOnly){panel.animate(now);panel.scene.paint(c,true);panel.dirty=true;return;}
         c.begin(view,bg);
 #else
     Draw(cairo_t* context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
