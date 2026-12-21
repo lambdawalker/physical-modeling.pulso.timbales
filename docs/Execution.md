@@ -23,6 +23,8 @@ Compression time follows hardness, velocity, mass, diameter, flex and the select
 
 The active damping hand follows the profile's closing and release equation from the current pressure. Its footprint determines modal loss. Choke is a pressure-only action that cancels future stick contacts and closes the same damping hand; it is not an instantaneous global reset. CC1 smoothly takes over the active hand until the next strike. Stop/Space and all-sounds-off still reset the complete instrument immediately.
 
+Live strike displacement uses CC102/103 with the profile's MIDI controller mode. The old CC20 radius shortcut and retired variation CC mappings are inactive; recalled hidden mappings cannot intercept CC1 or override saved profile positions.
+
 These are bounded musical approximations rather than measured finite-element models. The profile graph samples the same C++ pressure function used by the audio engine.
 
 ## Editing and audition
@@ -44,7 +46,7 @@ All released parameter indices remain reserved, including the original execution
 
 Canonical fields store `value + 1`; raw zero means unauthored. Unsaved recipes derive from their physical defaults plus authored legacy gesture/position/variation/pressure/release values. Saving writes every canonical field, so later changes to retired parameters cannot override the profile. Existing profile names and custom-slot occupancy are retained. The original layout maps remain valid.
 
-The standalone application keeps reading its original `execution-v1.txt` map and stores the appended bank in `execution-v2.txt`. The versioned file is completely validated before applying changes; truncation, invalid ranges and trailing data are rejected. Hosts and WAM serialize appended parameters normally. Imported room impulse files retain the existing state path.
+The standalone application uses Common's `LocalExecution` storage. It imports the original `execution-v1.txt` map when no v2 file exists and stores the legacy map plus canonical bank in `execution-v2.txt`. The versioned file is completely validated before applying changes; truncation, invalid ranges and trailing data are rejected without overwriting the rejected file. Packed names and fractional material settings round-trip exactly. Hosts and WAM serialize appended parameters normally. Imported room impulse files retain the existing state path.
 
 **Old projects retain their parameter identities but sound recall changes.** Recipe multipliers, separate mute behavior and the legacy room stage have been removed. Keep the previous plug-in version when exact historical audio is required.
 
@@ -64,7 +66,7 @@ The standalone application keeps reading its original `execution-v1.txt` map and
 
 Chispa has no native step sequencer, so it exposes no synthetic Steps panel. Surface MIDI export records the local audition and scene strokes; recording host MIDI remains the host's workflow. Internal fields, meters, key storage and retired controls remain outside ordinary controls and search. Search matches current/all-timbale names and categories, with owner labels for all-slot matches.
 
-Common presentation, physical contact helpers and CI are pinned to `4b26553b0b8b9b78fc7f3c83d808afbf3094022d` ([Common #29](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/29)). This is a development dependency pin; no release is implied.
+Common presentation, physical contact helpers and CI are pinned to `2a8fbf806acdf864833af054c37aa32251629af5` ([Common #29](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/29)). This is a development dependency pin; no release is implied.
 
 ## Verification
 

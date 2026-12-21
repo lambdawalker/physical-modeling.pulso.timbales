@@ -28,7 +28,7 @@ class Engine {
 
     std::array<double,count> current{};
     Patch target{};
-    double rate=0, smoothing=0, wheel=0, aim=-1;
+    double rate=0, smoothing=0;
     unsigned clock=0, serial=0;
     float hits[maxSlots]{};
 
@@ -44,9 +44,12 @@ class Engine {
     }
     void execute(int d,execution::Recipe q,int value,int channel=-1,int visual=0) {
         using namespace execution;
-        auto& offsets=offset[d];offsets.begin(patch,chispa::specs,depths.active);
+        auto& offsets=offset[d];
+        for(int field:Depths::fields)if(retainedDepth(field)){
+            auto& s=chispa::specs[field];
+            offsets.delta[field]=offsets.rng.apply(patch[field],s.lo,s.hi,depths.active[Depths::id(field)])-patch[field];
+        }
         if(channel>=0){displacement.select(book().mode());q.set(X,q[X]+displacement.delta(channel,0));q.set(Y,q[Y]+displacement.delta(channel,1));}
-        if(aim>=0)q.set(Y,64-aim*64);
         q.project();q.samplePosition(offsets.rng);
         if(q[Fixed])value=int(q[execution::Velocity]);
         value=offsets.rng.midi(value,q[VelocityVar],1);
@@ -87,7 +90,10 @@ class Engine {
         if (key>127 || value>127) return;
         if (status==0xb0) {
             displacement.receive(book().mode(),ch,key,value);
-            if(depths.control(key,value))return;
+            if(key==121)depths.reset();
+            for(int id=Depths::first;id<Depths::route;id++)if(retainedDepth(Depths::source(id))&&key<120&&depths.active[Depths::map(id)]==key+1){
+                depths.active[id]=100.f*value/127;return;
+            }
             if(key<120){
                 for(int j=0;j<Body;++j)if(!retired(j)&&routes[j]==key+1){
                     auto s=specs[j];
@@ -110,8 +116,7 @@ class Engine {
             }
             switch (key) {
             case 1: for(auto& h:hands)h.takeover(value/127.); break;
-            case 20: if(!routes[Position])aim=value/127.; break;
-            case 121: wheel=0; aim=-1;for(auto& h:hands)h.takeover(0);break;
+            case 121: for(auto& h:hands)h.takeover(0);break;
             case 120: case 123: resetSound(); break;
             }
         }
@@ -160,14 +165,11 @@ public:
             int code=int(clean(i,value));
             if(routes[i-mapStart]!=code){
                 routes[i-mapStart]=code;
-                if(controller(routes,Pressure)!=1||routes[Pressure])wheel=0;
-                if(controller(routes,Position)!=20||routes[Position])aim=-1;
             }
             return;
         }
         if (i>=count) return;
         patch[i]=clean(i,value);
-        if (i==Position) aim=-1;
     }
     std::atomic<unsigned> uiCommand{0};
     void activate() {displacement.reset(); depths.reset();rate=0; }
@@ -183,7 +185,7 @@ public:
             rate=sr;
             smoothing=1-std::exp(-200/rate);
             std::copy(target.begin(),target.end(),current.begin());
-            serial=0; wheel=0; aim=-1;input.reset();
+            serial=0;input.reset();
             resetSound();
         }
         if(uiCommand.exchange(0)==uiStop)resetSound();

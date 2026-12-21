@@ -66,7 +66,7 @@ void sound() {
         assert(!power(mute,2400,24000) && !power(mute,26400,48000));
     }
     auto aim=bounce({hit(0,36),cc(0,20)},dry);
-    assert(aim==bounce({cc(0,20),hit(0,36)},dry) && difference(a,aim)>.1);
+    assert(aim==a&&aim==bounce({cc(0,20),hit(0,36)},dry));
     // Positions belong to the playing channel and are sampled at impact.
     auto positioned=[&](uint8_t area,uint8_t x,uint8_t y){
         return bounce({cc(0,104,area),cc(0,102,x),cc(0,103,y),hit(0,36)},dry);

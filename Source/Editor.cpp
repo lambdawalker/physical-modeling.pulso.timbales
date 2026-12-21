@@ -119,9 +119,10 @@ class Editor final : public UI {
         flush();return panel.padControl.drag>=0 || panel.drag!=-1 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
-        if(panel.keyEditor.open()){panel.keyEditor.scroll(view().localX(e.pos.getX()),view().localY(e.pos.getY()),e.delta.getY()+e.delta.getX(),e.mod&kModifierControl,e.mod&kModifierShift,panel.book());repaint();return true;}
-        return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
-                           e.delta.getY()+e.delta.getX());
+        bool handled=panel.scroll(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
+                           e.delta.getY()+e.delta.getX(),e.mod&kModifierControl,e.mod&kModifierShift);
+        if(handled)repaint();
+        return handled;
     }
     void uiIdle() override {
         if(panel.studioPanel.loadIR){panel.studioPanel.loadIR=false;requestStateFile("pulsoIR");}

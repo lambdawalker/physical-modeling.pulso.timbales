@@ -7,5 +7,6 @@ export default (plugin,root,options)=>mountInstrument(plugin,root,options,{
  tabs:['All','Body','Stick','Mix','Execution','Studio','Player','Microphones','Recording','FX','Room','Compare','Outputs','Inspect','Library','MIDI'],
  actions:{count:null},styles:['execution-editor.css','product-editor.css'],
  surfaces:[{id:1,label:'Head',round:true},{id:2,label:'Rim'},{id:3,label:'Shell'}],
+ studio:{bodyLinks:[['Timbale construction','Body']],contactLinks:[['Shared stick','Stick'],['Edit key profile','Execution']],contactTitle:'Stick and strike',contactText:'Shared stick material and geometry are in Stick. Each key profile owns the strike position, angle, motion, velocity and damping hand.'},
  mountExecution:mountExecutionEditor,mountWorkbench,workPages:['Library','MIDI']
 });

@@ -7,7 +7,6 @@
 #define NOMINMAX
 #endif
 #include "../Engine.hpp"
-#include "../ExecutionStorage.hpp"
 #include "../Draw.hpp"
 #include <pm/play/standalone.hpp>
 #include <SDL.h>
@@ -108,10 +107,10 @@ int main(int argc,char** argv) {
         p.feedback(i,value);
         audio->controls[i]=p.get(i);
     };
-    pm::play::LocalMap<Executions> layout;execution::Storage canonicalStorage;
+    pm::play::LocalExecution<Executions,execution::first,execution::end> layout;
     if(!test){
         char* folder=SDL_GetPrefPath("Pulso","Chispa");
-        layout.load(folder,write);canonicalStorage.load(folder,write);
+        if(!layout.load(folder,write,execution::clean))SDL_Log("Could not load execution profiles");
         SDL_free(folder);
     }
     SDL_PauseAudioDevice(device,0);
@@ -180,8 +179,7 @@ int main(int argc,char** argv) {
             case SDL_MOUSEWHEEL: {
                 int mx,my;
                 SDL_GetMouseState(&mx,&my);
-                if(p.keyEditor.open())p.keyEditor.scroll(x(mx),y(my),e.wheel.x+e.wheel.y,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,p.book());
-                else p.wheel(x(mx),y(my),e.wheel.x+e.wheel.y);
+                p.scroll(x(mx),y(my),e.wheel.x+e.wheel.y,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT);
                 break;
             }
             }
@@ -224,8 +222,7 @@ int main(int argc,char** argv) {
         SDL_Delay(15);
     }
     SDL_CloseAudioDevice(device);
-    if(!canonicalStorage.save([&](int id){return p.get(id);}))SDL_Log("Could not save physical execution profiles");
-    if(!layout.save(p.book()))SDL_Log("Could not save execution profiles");
+    if(!layout.save([&](int id){return p.get(id);},execution::clean))SDL_Log("Could not save execution profiles");
     SDL_DestroyWindow(window);
     SDL_Quit();
     return test && !audio->hits[0].load() ? 1 : 0;

@@ -2,9 +2,8 @@
 #define CHISPA_PORTABLE_UI
 #include "Engine.hpp"
 #include "Panel.hpp"
-#include "ExecutionStorage.hpp"
+#include <pm/play/standalone.hpp>
 #include <cassert>
-#include <sstream>
 #include <numeric>
 using namespace chispa;
 namespace ex=chispa::execution;
@@ -16,6 +15,22 @@ static Audio render(ex::Recipe recipe,int velocity=110,int block=127,int sampleR
  return out;
 }
 static double distance(const Audio& a,const Audio& b){double sum=0;for(size_t n=0;n<a.size();n++){double d=a[n]-b[n];sum+=d*d;}return sum;}
+static void retiredControllers(){
+ auto run=[](bool legacy){
+  Engine e;auto q=ex::preset(Open);
+  for(int f=0;f<ex::Fields;f++)e.set(ex::id(0,f),q[f]+1);
+  if(legacy){
+   e.set(Position,100);e.set(Scatter,100);e.set(Pressure,100);
+   for(int field:{int(Pressure),int(TargetX),int(TargetY),int(Velocity)}){
+    int id=Depths::id(field);e.set(id,100);e.set(Depths::map(id),2);
+   }
+  }
+  Audio out(24000);Event events[]={{0,3,{0xb0,20,uint8_t(legacy?127:0)}},{0,3,{0x90,36,110}},{2400,3,{0xb0,1,100}}};
+  float* pair[]={out.data(),out.data()+12000};e.render(pair,12000,events,3,48000);
+  return out;
+ };
+ assert(run(false)==run(true)); // Reserved controls cannot change a saved profile or consume hand CC1.
+}
 static void transactions(){
  Panel p;auto b=p.book();ex::Draft d;d.load(b,36,0);
  assert(d.part==0&&d.profile==0&&b.route(44).index==0);
@@ -38,9 +53,19 @@ static void transactions(){
  p.keyEditor.down(100,300,true,p.input,p.book(),put);assert(p.keyEditor.audition&&writes==0);
  p.keyEditor.type(27,p.input,p.book(),put);assert(!p.keyEditor.open()&&writes==0);
  // Complete parse first: a malformed final token never partially applies state.
- std::stringstream state;assert(ex::Storage::write(state,[&](int i){return p.get(i);}));
- std::string serialized=state.str();writes=0;std::stringstream bad(serialized+"invalid");assert(!ex::Storage::read(bad,put)&&writes==0);
- std::stringstream valid(serialized);assert(ex::Storage::read(valid,put)&&writes==ex::end-ex::first);
+ p.feedback(ex::id(8,ex::Fields),7496037);p.feedback(ex::materialStart+ex::Diameter,13.375f);
+ std::array<float,ex::end-ex::first> expected{};
+ for(int i=ex::first;i<ex::end;i++)expected[i-ex::first]=p.get(i);
+ using Storage=pm::play::LocalExecution<Executions,ex::first,ex::end>;
+ auto folder=std::filesystem::temp_directory_path()/"chispa-execution-test";std::filesystem::create_directories(folder);auto directory=folder.string();
+ Storage storage;storage.file=folder/"execution-v2.txt";assert(storage.save([&](int id){return p.get(id);},ex::clean));
+ {std::ofstream bad(storage.file,std::ios::app);bad<<"invalid\n";}
+ Storage invalid;writes=0;assert(!invalid.load(directory.c_str(),put,ex::clean)&&writes==0);
+ assert(!invalid.save([&](int id){return p.get(id);},ex::clean));
+ storage.original.clear();assert(storage.save([&](int id){return p.get(id);},ex::clean));
+ Storage valid;assert(valid.load(directory.c_str(),put,ex::clean)&&writes==Storage::legacySize+Storage::canonicalSize);
+ for(int i=ex::first;i<ex::end;i++)assert(p.get(i)==expected[i-ex::first]);
+ std::filesystem::remove(storage.file);std::filesystem::remove(folder);
 }
 static void physics(){
  auto q=ex::preset(Open);q.set(ex::XVar,0);q.set(ex::YVar,0);q.set(ex::Fixed,1);q.set(ex::Velocity,98);
@@ -57,4 +82,4 @@ static void physics(){
  // Surface transfer is continuous across a small head displacement.
  auto a=q,b=q;a.set(ex::Y,19);b.set(ex::Y,20);assert(distance(render(a),render(b))<distance(render(a),render(ex::preset(Cascara))));
 }
-int main(){transactions();physics();std::printf("Canonical Chispa: draft isolation, copies/layouts, migration, storage, contact, grip and deterministic rendering passed.\n");}
+int main(){transactions();physics();retiredControllers();std::printf("Canonical Chispa: draft isolation, copies/layouts, migration, storage, contact, grip and deterministic rendering passed.\n");}

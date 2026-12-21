@@ -254,8 +254,7 @@ public:
             auto& f=flashes[d];
             auto& h=pose.hits[d];
             float age=f.data ? std::chrono::duration<float>(now-f.start).count() : 10;
-            float decay=values[4*d+1]/(1+values[Pressure]*.07f);
-            if (f.stroke()==Muted) decay=.09f;
+            float decay=values[4*d+1];
             if (age>std::max(.33f,decay*.8f) || f.stroke()==Choke) age=10;
             if (age==h.age && h.stroke==f.stroke()) continue;
             h={age,float(f.velocity()),float(f.radius()),decay,f.stroke()};
@@ -272,6 +271,10 @@ public:
             rebuild();
         } else return false;
         return true;
+    }
+    bool scroll(int x,int y,double steps,bool ctrl=false,bool shift=false) {
+        if(keyEditor.scroll(x,y,steps,ctrl,shift,book())){dirty=true;return true;}
+        return wheel(x,y,steps);
     }
     void feedback(unsigned i,float v) {
         if(i>=execution::materialStart&&i<execution::end){material[i-execution::materialStart]=execution::clean(i,v);dirty=true;return;}

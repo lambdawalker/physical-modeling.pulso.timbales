@@ -18,7 +18,12 @@ try{
   for(const name of ['Strike position','Stick contact','Stick motion','Hand / closing','Release'])assert.equal(await dialog.locator('legend').filter({hasText:name}).count(),1);
   await dialog.getByLabel('Velocity source',{exact:true}).selectOption('1');
   const angle=dialog.locator('input[data-parameter="10"]');await angle.fill('42');await angle.press('Enter');
+  const curve=dialog.locator('.envelope-line'),flatCurve=await curve.getAttribute('d');
+  for(const [field,value]of [[19,'80'],[30,'250']]){const input=dialog.locator(`input[data-parameter="${field}"]`);await input.fill(value);await input.press('Enter');}
+  const pressureCurve=await curve.getAttribute('d');assert(pressureCurve&&pressureCurve!==flatCurve&&!/NaN|Infinity/.test(pressureCurve),'The native hand envelope updates from physical settings');
   await dialog.getByRole('button',{name:'Audition draft',exact:true}).click();
+  await dialog.locator('.map').click({button:'right'});
+  if(process.env.SCREENSHOT_DIR){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`chispa-profile-${viewport.width}.png`),fullPage:true});}
   assert.deepEqual(await state(),before,'Draft edits and audition do not change host state');
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await dialog.waitFor({state:'hidden'});
   await page.locator('.piano [data-midi="36"]').click({modifiers:['Control']});await dialog.waitFor({state:'visible'});
@@ -28,8 +33,28 @@ try{
   await dialog.getByRole('button',{name:'Create profile',exact:true}).click();await dialog.waitFor({state:'hidden'});
   const saved=await state();assert.notDeepEqual(saved,before);
   await page.locator('.piano [data-midi="36"]').click({modifiers:['Control']});await dialog.waitFor({state:'visible'});assert.equal(await dialog.locator('[data-field="6"] .dial').getAttribute('aria-valuenow'),'2');
+  await dialog.getByRole('button',{name:'Edit on 3D instrument',exact:true}).click();await dialog.waitFor({state:'hidden'});
+  const camera=()=>page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('chispa-camera-v1'));return s.portrait||s.landscape;});
+  const oldCamera=await camera();
+  await page.getByRole('button',{name:'Zoom in',exact:true}).click();await page.getByRole('button',{name:'Orbit right',exact:true}).click();
+  await page.waitForFunction(before=>{const s=JSON.parse(localStorage.getItem('chispa-camera-v1')),c=s.portrait||s.landscape;return c.zoom!==before.zoom&&c.yaw!==before.yaw;},oldCamera);
+  await page.getByRole('button',{name:'Return to profile editor',exact:true}).click();await dialog.waitFor({state:'visible'});
+  assert.equal(await dialog.locator('[data-field="6"] .dial').getAttribute('aria-valuenow'),'2');
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  if(viewport.width<900){
+   const key=page.locator('.piano [data-midi="36"]');await key.scrollIntoViewIfNeeded();const box=await key.boundingBox();
+   const session=await page.context().newCDPSession(page),touchPoints=[{x:box.x+box.width/2,y:box.y+box.height/2}];
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});await page.waitForTimeout(650);await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await session.detach();
+   await dialog.waitFor({state:'visible'});await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  }
   for(const category of ['Studio','Microphones','FX','Room','Compare','Inspect','Library','MIDI']){await page.locator('.instrument-tabs').getByRole('button',{name:category,exact:true}).click();await page.waitForTimeout(50);assert.equal(await page.locator('.controls-heading h2').textContent(),category);}
+  await page.locator('.instrument-tabs').getByRole('button',{name:'Inspect',exact:true}).click();
+  const spectrumToggle=page.getByRole('button',{name:'Spectrum',exact:true});
+  const analyzed=await spectrumToggle.getAttribute('aria-pressed');if(analyzed!=='true')await spectrumToggle.click();
+  await page.evaluate(()=>{testNode.scheduleEvents({type:'wam-midi',data:{bytes:[0xb0,120,0]}});testNode.scheduleEvents({type:'wam-midi',time:testNode.context.currentTime+.05,data:{bytes:[0x90,37,120]}});});
+  await page.waitForFunction(()=>Number(document.querySelector('.studio-spectrum')?.dataset.level)>.01);
+  assert(await page.locator('.spectrum-bars rect').evaluateAll(bars=>bars.some(b=>Number(b.getAttribute('height'))>1)&&bars.every(b=>Number.isFinite(Number(b.getAttribute('height'))))),'Spectrum uses live native meter values');
+  if(analyzed!=='true')await spectrumToggle.click();
   await page.locator('.instrument-tabs').getByRole('button',{name:'All',exact:true}).click();
   const search=page.getByRole('searchbox',{name:'Find a parameter'});await search.fill('Body');assert(await page.locator('.controls-panel .knob').count()>0);
   await search.fill('Open position');assert.equal(await page.locator('.controls-panel .knob').count(),0);await search.press('Escape');

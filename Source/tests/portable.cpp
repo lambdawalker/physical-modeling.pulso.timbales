@@ -26,6 +26,16 @@ int main(int argc,char** argv) {
         assert(book.recipe(0)[execution::X]==64);
         Draw(output,editor,{1344,960});
         assert(guide.visible&&std::abs(guide.anchorX-x-16)<3);
+        auto draft=editor.keyEditor.draft.recipe;
+        auto zoom=editor.pose.zoom;
+        assert(editor.scroll(x,y,1)&&editor.pose.zoom>zoom);
+        auto yaw=editor.pose.yaw;
+        assert(editor.studioPanel.mouse(editor.micStrip(),editor.stripVisible(),true,x,y,true,true,false,false,write));
+        assert(editor.studioPanel.move(editor.pose,x+30,y+10,write));
+        assert(editor.pose.yaw!=yaw);
+        assert(editor.studioPanel.mouse(editor.micStrip(),editor.stripVisible(),true,x+30,y+10,false,true,false,false,write));
+        for(int f=0;f<execution::Fields;f++)assert(editor.keyEditor.draft.recipe[f]==draft[f]);
+        assert(book.recipe(0)[execution::X]==64);
     }
     Panel panel;
     assert(panel.letter(' ',true)==uiStop);
