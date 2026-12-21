@@ -59,6 +59,16 @@ try{
   const search=page.getByRole('searchbox',{name:'Find a parameter'});await search.fill('Body');assert(await page.locator('.controls-panel .knob').count()>0);
   await search.fill('Open position');assert.equal(await page.locator('.controls-panel .knob').count(),0);await search.press('Escape');
   await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');await page.selectOption('#view','html');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');assert.deepEqual(await state(),saved);
+  if(viewport.width===1360){
+   await page.getByRole('button',{name:'Reset camera',exact:true}).click();await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+   await page.waitForFunction(()=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.landscape;return c&&!c.focus&&c.zoom>1;});
+   const landscape=await camera();await page.setViewportSize({width:390,height:844});
+   await page.waitForFunction(before=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.portrait;return c?.focus&&c.zoom>before.zoom&&c.x!==before.x;},landscape);
+   const portrait=await camera();assert(Math.abs(portrait.zoom-1.45)<1e-6&&portrait.x===130,'Portrait applies the native focus zoom and pan');
+   await page.setViewportSize(viewport);
+   await page.waitForFunction(before=>{const s=JSON.parse(localStorage.getItem('chispa-camera-v1'));return s&&!s.portrait&&JSON.stringify(s.landscape)===JSON.stringify(before);},landscape);
+   assert.deepEqual(await camera(),landscape,'Returning to landscape restores the exact prior camera');
+  }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
   if(process.env.SCREENSHOT_DIR){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`chispa-${viewport.width}.png`),fullPage:true});}
   await page.close();
