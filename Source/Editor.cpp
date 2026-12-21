@@ -2,6 +2,11 @@
 #include "DistrhoUI.hpp"
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Draw.hpp"
+#include <sstream>
+#ifdef PULSO_BROWSER_UI
+#include "studio-panels.hpp"
+#include "execution-editor.hpp"
+#endif
 
 START_NAMESPACE_DISTRHO
 using namespace chispa;
@@ -15,7 +20,7 @@ class Editor final : public UI {
         editing=-1;
     }
     void write(int i,float v) {
-        v=clean(i,v);
+        v=i>=execution::first?execution::clean(i,v):clean(i,v);
         if (panel.get(i)==v) return;
         if (editing!=i) {
             finish(); editParameter(i,true); editing=i;
@@ -25,6 +30,7 @@ class Editor final : public UI {
         if (panel.drag<0) finish();
     }
     bool flush(){
+        if(panel.keyEditor.audition){panel.keyEditor.audition=false;auto& d=panel.keyEditor.draft;std::ostringstream out;out<<d.part<<" "<<112;for(double v:d.recipe.v)out<<" "<<v;setState("executionPreview",out.str().c_str());return true;}
         if(!panel.sendTouch)return false;
         char value[64];panel.pending.encode(value);
         setState("surfaceStrike",value);panel.sendTouch=false;return true;
@@ -50,6 +56,7 @@ class Editor final : public UI {
         if(panel.studioPanel.drag<0)endStudio();
     }
     void parameterChanged(uint32_t i,float v) override {
+        if(i>=execution::first){panel.feedback(i,v);repaint();return;}
         auto& model=panel.studioPanel;
         if(model.modelChange(i,v)){
             if(i==unsigned(model.options.base+pm::model::polar))panel.cameraChanged();
@@ -74,6 +81,7 @@ class Editor final : public UI {
                [this](int i,float v){writeStudio(i,v);})){
             panel.cameraChanged();repaint();return true;
         }
+        if(panel.keyEditor.open()&&e.press){panel.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),[this](int i,float v){write(i,v);});flush();repaint();return true;}
         if (e.mod&(kModifierAlt|kModifierControl|kModifierSuper)) return false;
         if(panel.input.active()&&e.press){
             panel.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),
@@ -93,6 +101,7 @@ class Editor final : public UI {
             panel.dirty=true;repaint();return true;
         }
         finish();
+        if(e.press&&e.button==kMouseButtonLeft&&panel.editKey(x,y,e.mod&kModifierControl)){repaint();return true;}
         if (e.press) play(panel.down(x,y,e.button==kMouseButtonRight,[this](int i,float v){write(i,v);}));
         else play(panel.up(x,y));
         repaint();
@@ -108,8 +117,10 @@ class Editor final : public UI {
         flush();return panel.padControl.drag>=0 || panel.drag!=-1 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
-        return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
-                           e.delta.getY()+e.delta.getX());
+        bool handled=panel.scroll(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
+                           e.delta.getY()+e.delta.getX(),e.mod&kModifierControl,e.mod&kModifierShift);
+        if(handled)repaint();
+        return handled;
     }
     void uiIdle() override {
         if(panel.studioPanel.loadIR){panel.studioPanel.loadIR=false;requestStateFile("pulsoIR");}
@@ -143,6 +154,7 @@ class Editor final : public UI {
 public:
 #ifdef PULSO_BROWSER_UI
 #include "cc-adapter.inc"
+#include "BrowserPanels.inc"
 #endif
     Editor():UI(Canvas::width,Canvas::height) {
         panel.studioPanel.options.multi=DISTRHO_PLUGIN_NUM_OUTPUTS>2;
@@ -152,3 +164,4 @@ public:
 };
 UI* createUI() { return new Editor; }
 END_NAMESPACE_DISTRHO
+

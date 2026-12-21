@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: MIT */
+.pulso-product[data-product="Chispa"]{--instrument-accent:#e6b963}
+.pulso-product[data-product="Chispa"] .remove-drum,.pulso-product[data-product="Chispa"] .add-drum{display:none}
+.pulso-product[data-product="Chispa"] .wordmark{letter-spacing:.12em}
