@@ -41,7 +41,7 @@ jobs:
 
   packages:
     needs: dependencies
-    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@a2acb5e54553ee549a3b7b79a31b186fcaba077e
+    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@da3ebc9cf7a75102994a01c206719d75fcd56018
     with:
       product: Chispa
       slug: chispa
@@ -66,3 +66,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         working-directory: dist
         run: ../scripts/publish-release.sh "$GITHUB_REF_NAME"
+

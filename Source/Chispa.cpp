@@ -3,6 +3,7 @@
 #include "vendor/pulso/common/include/pm/vst3/identity.hpp"
 #include "Engine.hpp"
 #include <cstring>
+#include <sstream>
 
 START_NAMESPACE_DISTRHO
 using namespace chispa;
@@ -13,7 +14,7 @@ class Chispa final : public Plugin {
     Engine engine;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Chispa(): Plugin(modelStart+pm::model::count,0,1) {
+    Chispa(): Plugin(execution::end,0,1) {
         engine.studio.options.setup(pm::model::steel,modelStart,DISTRHO_PLUGIN_NUM_OUTPUTS>2);
     }
     void initState(uint32_t,State& state) override{
@@ -22,6 +23,12 @@ public:
     void setState(const char* key,const char* value) override {
         if(!std::strcmp(key,"pulsoIR")){engine.studio.measured.load(value,getSampleRate());return;}
         if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
+        if(!std::strcmp(key,"executionPreview")){
+            execution::Audition d;std::istringstream in(value);
+            if(!(in>>d.part>>d.velocity)||d.part<0||d.part>=maxSlots||d.velocity<1||d.velocity>127)return;
+            for(int f=0;f<execution::Fields;f++){double x;if(!(in>>x)||!std::isfinite(x)||x<execution::specs[f].lo||x>execution::specs[f].hi)return;d.recipe.set(f,x);}
+            std::string trailing;if(in>>trailing)return;d.recipe.project();engine.drafts.push(d);return;
+        }
         engine.input.submit(key,value,maxSlots,strokes);
     }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
@@ -48,6 +55,11 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=execution::first){
+            if(i>=execution::materialStart){auto s=execution::materialSpecs[i-execution::materialStart];p.name=s.name;p.symbol=s.symbol;p.unit=s.unit;p.ranges.min=s.lo;p.ranges.max=s.hi;p.ranges.def=s.initial;p.hints=kParameterIsAutomatable;}
+            else{char name[48];std::snprintf(name,sizeof name,"Physical execution %u",unsigned(i-execution::first));p.name=name;std::snprintf(name,sizeof name,"physical_execution_%u",unsigned(i-execution::first));p.symbol=name;p.hints=kParameterIsHidden|kParameterIsInteger;p.ranges.min=p.ranges.def=0;p.ranges.max=execution::clean(i,16777215);}
+            return;
+        }
         if(i>=modelStart){
             auto& control=p;
 #include "vendor/pulso/common/include/pm/dsp/model_parameter.inc"
@@ -55,14 +67,19 @@ public:
         if(i>=fxStart){
             auto& control=p;
             unsigned field=i-fxStart;
+            [&]{
 #include "vendor/pulso/common/include/pm/dsp/studio_parameter.inc"
+            }();
+            if(field==fxCount+pm::dsp::studio::globalCount+pm::dsp::studio::elA)
+                control.ranges.def=microphones::defaultElevation;
+            return;
             return;
         }
         auto& executionParam=p;
 #include <pm/play/parameter.inc>
         if(i==pointShape){
             p.name="Point shape";p.symbol="point_shape";
-            p.hints=kParameterIsAutomatable|kParameterIsInteger;
+            p.hints=kParameterIsHidden|kParameterIsInteger;
             p.ranges.min=p.ranges.def=0;p.ranges.max=1;
             return;
         }
@@ -75,6 +92,7 @@ public:
             snprintf(symbol,sizeof symbol,"depth_%d%s",field,map?"_cc":"");
             p.name=name;p.symbol=symbol;p.unit=map?"":"%";
             p.hints=kParameterIsAutomatable;
+            if(retired(field)||field==TargetX||field==TargetY||field==Velocity)p.hints|=kParameterIsHidden;
             if(map)p.hints|=kParameterIsHidden|kParameterIsInteger;
             p.ranges.min=p.ranges.def=0;p.ranges.max=map?120:100;
             return;
@@ -100,6 +118,7 @@ public:
         const auto& s=specs[i];
         p.name=s.name; p.symbol=s.symbol; p.unit=s.unit;
         p.hints=i>=count ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
+        if(retired(i))p.hints|=kParameterIsHidden;
         if (i==Body) {
             p.hints|=kParameterIsInteger;
             auto* items=new ParameterEnumerationValue[std::size(pairs)];
@@ -113,10 +132,12 @@ public:
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
     float getParameterValue(uint32_t i) const override {
+        if(i>=execution::first)return engine.get(i);
         if(i>=modelStart)return engine.studio.options.v[i-modelStart];
         if(i>=fxStart)return engine.studio.get(i-fxStart,fxCount);
         return engine.get(i); }
     void setParameterValue(uint32_t i, float v) override {
+        if(i>=execution::first){engine.set(i,v);return;}
         if(i>=modelStart){if(i<modelStart+pm::model::fields)engine.studio.options.set(i-modelStart,v);return;}
         if(i>=fxStart){engine.studio.set(i-fxStart,v,fxCount);return;}
         engine.set(i,v); }
@@ -133,3 +154,4 @@ public:
 };
 Plugin* createPlugin() { return new Chispa; }
 END_NAMESPACE_DISTRHO
+

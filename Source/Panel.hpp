@@ -3,6 +3,9 @@
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Scene.hpp"
 #include "Controls.hpp"
+#include "Execution.hpp"
+#include "MicGeometry.hpp"
+#include <pm/ui/execution_editor.hpp>
 #include <chrono>
 #include <cctype>
 #include <pm/ui/piano.hpp>
@@ -45,17 +48,20 @@ constexpr Rect panic{954,14,150,38};
 constexpr Rect kit(int i){return {34+(i%3)*356,168+int(i/3)*94,340,80};}
 constexpr pm::ui::Slots strip{{444,10,430,46},2,2};
 constexpr Rect pad(int n){return {120+n%8*123,525+n/8*52,117,45};}
+constexpr int physicalControls[]={LowTune,LowDecay,LowLevel,LowPan,HighTune,HighDecay,HighLevel,HighPan,
+ Hardness,execution::materialStart+execution::Mass,execution::materialStart+execution::Diameter,
+ execution::materialStart+execution::Flex,execution::materialStart+execution::Friction,execution::materialStart+execution::Restitution,
+ Shell,Master};
 constexpr Dial control(int i,bool depth=false){
-    if(i==Scatter){i=Position;depth=true;}
-    int cell=i>Scatter?i-1:i;
-    int x=cell<8?767+93*(cell%4):716+110*(cell%4);
-    int y=77+(cell/4)*108;
-    if(depthId(i)>=0)return pm::ui::concentric(x,y+61,cell<8?92:108,depth);
-    return {{x-22,y+39,44,44},{x-44,y+83,88,21},{x-31,y+19,62,19}};
+ int cell=0;for(int id:physicalControls){if(id==i)break;cell++;}
+ int x=716+108*(cell%4),y=82+(cell/4)*105;
+ auto dial=pm::ui::concentric(x,y+61,106,depth);
+ if(i>=execution::materialStart){dial.cc={};dial.ring=0;dial.value={x-50,y+86,100,19};}
+ else if(depthId(i)<0)dial.value={x-50,y+86,100,19};
+ return dial;
 }
-inline pm::ui::Scale units(int i){
-    return {specs[i].unit,(i==LowDecay||i==HighDecay)?2:i==Master?1:0};
-}
+inline Spec displaySpec(int i){if(i<mapStart)return specs[i];auto& s=execution::materialSpecs[i-execution::materialStart];return {s.name,s.symbol,s.unit,float(s.lo),float(s.hi),float(s.initial)};}
+inline pm::ui::Scale units(int i){return {displaySpec(i).unit,(i==LowDecay||i==HighDecay)?2:i==Master?1:0};}
 struct Flash {
     unsigned data=0;
     Clock::time_point start{};
@@ -84,11 +90,12 @@ class Panel:public pm::ui::PairPiano {
                 return pulso::art::detail::ContactPoint{int(p.face),p.x/127.f,p.y/127.f};
             };
             pose.preview[d]=decode(!keyEditor.open()&&surfaceMode&&d==selected?t.aim.point:xy::Location{});
+            if(keyEditor.open()&&keyEditor.sceneEdit){keyEditor.ensure(book());auto& draft=keyEditor.draft;if(draft.part==d)pose.preview[d]=decode({xy::Area(1+int(draft.recipe[execution::Face])),uint8_t(draft.recipe[execution::X]),uint8_t(draft.recipe[execution::Y])});}
             pose.rest[d]=decode(t.rest);
             pose.strike[d]=decode(pose.hits[d].age<.42f?t.last:xy::Location{});
         }
         auto m=studioPanel.pair();
-        studioPanel.place(pose,0,m.angle,m.distance,int(m.type),{35,8,18},1./17,.68);
+        microphones::place(pose,studioPanel.values,studioPanel.options,int(values[Body]),m.angle,m.distance,int(m.type));
         scene.update(pose);dirty=true;
     }
 public:
@@ -105,6 +112,15 @@ public:
     static constexpr int entry=total;
     bool surfaceMode=false,sendTouch=false;
     xy::Touch pending{};
+    struct Workshop {double spreadX=0,spreadY=0,rotation=0;int shape=0;};
+    Workshop workshop[maxSlots];
+    execution::Audition preview()const{
+        const auto& t=pending;auto q=book().recipe(t.art,t.part);const auto& area=workshop[t.part];
+        q.set(execution::Face,t.aim.point.face-1);q.set(execution::X,t.aim.point.x);q.set(execution::Y,t.aim.point.y);
+        q.set(execution::XVar,area.spreadX);q.set(execution::YVar,area.spreadY);
+        q.set(execution::Rotation,area.rotation);q.set(execution::Shape,area.shape);q.project();
+        return {t.part,t.velocity,q};
+    }
     xy::Location picked{};
     pm::ui::HandTake take;
     void record(){
@@ -180,12 +196,20 @@ public:
         padControl.part=d;
         return true;
     }
-    int quick(int j) const{
-        const int controls[]={Position,Hardness,Pressure};
-        return controls[j-1];
+    pm::ui::PianoLabel pianoLabel(int n)const{
+        auto now=Clock::now();
+        constexpr const char* symbols[]={"O","C","E","RS","Ca","R","M","X"};
+        int k=action(n);
+        if(n==stop)return {n,'!',"X"};
+        if(k<0)return {n,0,nullptr,false,true};
+        const auto& f=flashes[k/8];
+        char key=n==first+k?char(std::toupper(keys[k])):0;
+        return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.stroke()==k%8,k/8==selected,k/8};
     }
-    pm::ui::KeyEditor keyEditor;
-    pm::play::Book book()const{return Executions::book(depths,2);}
+    pm::ui::ExecutionEditor<execution::Book,execution::Draft> keyEditor;
+    execution::Book book()const{return execution::book(depths,canonical,values.data());}
+    float canonical[execution::size]{};
+    float material[execution::Materials]{45,14,20,30,45};
     float depths[total]{};
     int depthCC(int id)const{
         return Depths::depth(id)?int(depths[Depths::map(id)])-1:controller(routes,id);
@@ -194,12 +218,12 @@ public:
     pm::ui::Entry input;
     int preset=3;
     bool picking=false;
-    float get(int i)const{return i>=depthStart?depths[i]:i>=mapStart?float(routes[i-mapStart]):values[i];}
+    float get(int i)const{if(i>=execution::materialStart&&i<execution::end)return material[i-execution::materialStart];if(i>=execution::first&&i<execution::materialStart)return canonical[i-execution::first];return i>=depthStart?depths[i]:i>=mapStart?float(routes[i-mapStart]):values[i];}
     template<class Write>void type(unsigned key,Write write){
         if(keyEditor.type(key,input,book(),write)){dirty=true;return;}
         input.key(key,[&](int i,float v){
-            if(i>=entry)aim(padControl.part,i-entry,v);
-            else write(i,clean(i,v));
+            if(i>=entry&&i<entry+6)aim(padControl.part,i-entry,v);
+            else write(i,i>=execution::first?execution::clean(i,v):clean(i,v));
         },[&](int i,int cc){
             Depths::clear(depths,cc,write);
             if(cc>=0)for(int j=0;j<Body;++j)if(j!=i&&routes[j]==cc+1)write(mapStart+j,0);
@@ -208,8 +232,8 @@ public:
         dirty=true;
     }
     template<class Write>void load(int id,Write write){
-        for(int i=0;i<count;++i)write(i,presets[id][i]);
-        for(int i=depthStart;i<Depths::route;++i)write(i,0);
+        for(int i=0;i<count;++i)if(!retired(i))write(i,presets[id][i]);
+        for(int i=depthStart;i<Depths::route;++i)if(retainedDepth(Depths::source(i)))write(i,0);
         preset=id;
     }
     art::Pose pose;
@@ -228,7 +252,22 @@ public:
         }
         rebuild();
     }
-    Panel() { updatePose(); }
+    void resetView(){
+        pose.resetView();art::Mesh mesh;mesh.build(pose);
+        float left=0,right=0,bottom=0,top=0;
+        auto bound=[&](auto v){left=std::min(left,v.x);right=std::max(right,v.x);bottom=std::min(bottom,v.y);top=std::max(top,v.y);};
+        for(size_t i=0;i<mesh.triangles.size();i++)if(mesh.ids[i/3]>=0)bound(mesh.triangles[i]);
+        mesh.offset={};
+        for(const auto& mic:pose.pickup)if(mic.active){
+            for(float along:{-.11f,.46f})for(float x:{-.11f,.11f})for(float y:{-.11f,.11f})for(float z:{-.11f,.11f})
+                bound(mesh.point(mic.position+mic.axis*along+pulso::art::Vec3{x,y,z},0));
+        }
+        const float fit=std::min({1.f,(viewport.w-20)/std::max(1.f,right-left),(viewport.h-20)/std::max(1.f,top-bottom)});
+        pose.zoom=std::clamp(fit,.6f,1.f);
+        pose.pan={-pose.zoom*(left+right)*.5f,-pose.zoom*(bottom+top)*.5f};
+        rebuild();
+    }
+    Panel() {studioPanel.options.instrumentOwned=true;microphones::defaults(studioPanel.values);updatePose();resetView();}
     bool animate(Clock::time_point now) {
         if (!pose.threeD) return false;
         bool moved=false;
@@ -236,8 +275,7 @@ public:
             auto& f=flashes[d];
             auto& h=pose.hits[d];
             float age=f.data ? std::chrono::duration<float>(now-f.start).count() : 10;
-            float decay=values[4*d+1]/(1+values[Pressure]*.07f);
-            if (f.stroke()==Muted) decay=.09f;
+            float decay=values[4*d+1];
             if (age>std::max(.33f,decay*.8f) || f.stroke()==Choke) age=10;
             if (age==h.age && h.stroke==f.stroke()) continue;
             h={age,float(f.velocity()),float(f.radius()),decay,f.stroke()};
@@ -255,7 +293,18 @@ public:
         } else return false;
         return true;
     }
+    bool scroll(int x,int y,double steps,bool ctrl=false,bool shift=false) {
+        if(keyEditor.scroll(x,y,steps,ctrl,shift,book())){dirty=true;return true;}
+        return wheel(x,y,steps);
+    }
+    bool editKey(int x,int y,bool ctrl){
+        int note=noteAt(x,y);
+        if(!ctrl||note<0||note>127)return false;
+        keyEditor.choose(note,selected);dirty=true;return true;
+    }
     void feedback(unsigned i,float v) {
+        if(i>=execution::materialStart&&i<execution::end){material[i-execution::materialStart]=execution::clean(i,v);dirty=true;return;}
+        if(i>=execution::first&&i<execution::materialStart){canonical[i-execution::first]=execution::clean(i,v);dirty=true;return;}
         if (i>=total) return;
         v=clean(i,v);
         if(i>=depthStart){depths[i]=v;dirty=true;return;}
@@ -278,8 +327,9 @@ public:
             }
             // Salsa and Large share a shell pair. Recognize the complete patch
             // on host recall, then retain its name through individual edits.
-            if(values==presets[5])preset=5;
-            else if(values==presets[3])preset=3;
+            auto matches=[&](int p){for(int j=0;j<count;j++)if(!retired(j)&&values[j]!=presets[p][j])return false;return true;};
+            if(matches(5))preset=5;
+            else if(matches(3))preset=3;
         } else {
             Flash& f=flashes[i-count];
             if (f.data==unsigned(v)) return;
@@ -309,7 +359,7 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
-        if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
+        if(keyEditor.move(x,y,book(),write)){if(keyEditor.sceneEdit)rebuild();dirty=true;return;}
         if(drag==-3){
             editPoint(x,y,false,false,write);
             dirty=true;return;
@@ -329,7 +379,7 @@ public:
             dirty=true;
         } else if (drag>=0) {
             if(Depths::depth(drag)){write(drag,turn.value(y,0,100));return;}
-            auto s=specs[drag];
+            auto s=displaySpec(drag);
             write(drag,turn.value(y,s.lo,s.hi));
         } else if (movePiano(x)) {
             dirty=true;
@@ -344,16 +394,11 @@ public:
         dirty=true;
         input.cancel();
         if(!picking){
-            if(int midi=keyboard().configAt(x,y);midi>=0){
-                keyEditor.choose(midi,action(midi)<0?selected:action(midi)/strokes);
-                pointPad.open=false;rebuild();
-                return -1;
-            }
             bool editing=keyEditor.open();
             bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
             bool handled=keyEditor.down(x,y,right,input,book(),write,viewControl);
             if(editing&&!keyEditor.open())rebuild();
-            if(handled)return -1;
+            if(handled){if(keyEditor.sceneEdit)rebuild();return -1;}
         }
         if(picking){
             picking=false;
@@ -368,10 +413,10 @@ public:
         }
         for(int j=0;j<2;++j)if(strip.cell(j).contains(x,y)){select(j,first);rebuild();return -1;}
         if(surfaceButton.contains(x,y)){
-            pointPad.open=false;surfaceMode=!surfaceMode;
-            if(surfaceMode)pose.threeD=true;
+            keyEditor.choose(first+padIndex(),selected);pointPad.open=false;surfaceMode=false;
             rebuild();return -1;
         }
+        if(recordButton.contains(x,y)){record();return -1;}
         if(surfaceMode&&editPoint(x,y,true,right,write)){
             if(pointPad.drag>=0)drag=-3;
             return -1;
@@ -379,26 +424,6 @@ public:
         if(gestureDial().contains(x,y)){
             if(right)stroke[selected]=0;
             else{drag=-2;turn={y,float(stroke[selected])};}
-            return -1;
-        }
-        for(int j=surfaceMode?3:1;j<4;++j){
-            int i=quick(j),var=depthId(i);
-            if(var<0)continue;
-            if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
-        }
-        if(velocityDial(true).contains(x,y)){
-            int var=depthId(Velocity);
-            if(!velocityDial(true).start(input,var,x,y,{"%"})){
-                if(right)write(var,0);else{drag=var;turn={y,get(var)};}
-            }
-            return -1;
-        }
-        if(velocityDial().contains(x,y)){
-            padControl.part=selected;
-            if(!velocityDial().start(input,entry+2,x,y)){
-                if(right)targets[selected].set(2,Surface{}.velocity);
-                else{padControl.drag=2;padControl.turn={y,float(targets[selected].velocity)};}
-            }
             return -1;
         }
         if(surfaceMode){
@@ -438,7 +463,7 @@ public:
             case 2: pose.vibrate=!pose.vibrate; break;
             case 3: pose.zoom=std::max(.6f,pose.zoom-.1f); break;
             case 4: pose.zoom=std::min(1.8f,pose.zoom+.1f); break;
-            case 5: pose.resetView(); break;
+            case 5: resetView(); break;
             }
             hover=-1;
             rebuild();
@@ -452,8 +477,7 @@ public:
             if (right && pressed>=0) pressed=pressed/strokes*strokes+Muted;
             return -1;
         }
-        for(int i=0;i<Body;++i){
-            if(i==Scatter)continue;
+        for(int i:physicalControls){
             int var=depthId(i);
             if(var>=0){
                 auto outer=control(i,true);
@@ -469,9 +493,9 @@ public:
             if(!r.contains(x,y))continue;
             if(i<8){selected=i/4;rebuild();}
             if(r.start(input,i,x,y,units(i)))return -1;
-            if(right){write(i,defaults[i]);return -1;}
+            if(right){write(i,displaySpec(i).initial);return -1;}
             drag=i;
-            turn={y,values[i]};
+            turn={y,get(i)};
             return -1;
         }
         if(!surfaceMode&&stepStroke(x,y))return -1;
@@ -494,7 +518,7 @@ public:
                     selected=d;targets[d].rest=picked;place(d);
                 }
             }else{
-                selected=d;surfaceMode=true;
+                selected=d;surfaceMode=false;
                 targets[d].aim.point=picked;
                 strike(d,pressed%strokes);
                 note=first+pressed;
@@ -505,3 +529,4 @@ public:
     }
 };
 } // namespace chispa
+

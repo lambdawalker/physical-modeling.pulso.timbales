@@ -232,7 +232,8 @@ class Draw {
             bool on=i==0?pose.threeD:i==1?pose.sticks:i==2 && pose.vibrate;
             g.button(r,names[i],on);
         }
-        g.button(surfaceButton,"Surface",panel.surfaceMode);
+        g.button(surfaceButton,"Edit key profile",panel.keyEditor.open());
+        if(!panel.keyEditor.open())g.button(recordButton,panel.take.bpm?"Finish MIDI":"Record MIDI",panel.take.bpm!=0);
         if (pose.threeD) {
             panel.animate(now);
 #ifdef CHISPA_PORTABLE_UI
@@ -282,40 +283,18 @@ class Draw {
             snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
             text(stageX,449,msg,15,accents[n/8],1,true,a>0 ? std::min(1.,a*4) : 1.);
         } else text(stageX,449,"Play the head, hoop or shell",15,ink,1,true);
-        text(stageX,482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
-            : "Right-click a drum to mute    ·    Drag piano to scroll",13,muted,1);
+        text(441,482,pose.threeD ? "MMB orbit  /  Wheel zoom"
+            : "Right-click to mute",13,muted,1);
     }
     void controls(){
-        static constexpr const char* names[]={"Tuning","Decay","Level","Pan","Hardness",
-            "Position","Humanize","Pressure","Shell pickup","Room send","Output"};
         g.frame({660,74,444,436},theme::surface,11);
-        for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
-        for(int d=0;d<2;++d){
-            int y=119+d*108;
-            text(674,y,d?"02":"01",13,d==panel.selected?mint:muted,0,true);
-            text(674,y+18,d?"MACH":"HEM",12,d==panel.selected?mint:muted,0,true);
-        }
-        for(int i=0;i<Body;++i){
-            if(i==Scatter)continue;
-            int var=depthId(i);
+        for(int i:physicalControls){
+            int var=i<mapStart?depthId(i):-1;auto dial=control(i);auto s=displaySpec(i);
+            g.center({dial.knob.cx()-52,dial.knob.y-36,104,16},s.name,ink,pm::ui::smallBold);
+            dial.paint(g,panel.input,i,panel.get(i),s.lo,s.hi,units(i),i<Body?controller(panel.routes,i):-1,amber);
             if(var>=0)control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
-            auto dial=control(i);
-            auto s=specs[i];
-            text(dial.knob.cx(),dial.cc.y-5,names[i<8?i%4:i-4],12,ink,1,true);
-            dial.paint(g,panel.input,i,panel.values[i],s.lo,s.hi,units(i),controller(panel.routes,i),
-                       amber);
         }
-        auto velocity=velocityDial();
-        int id=depthId(Velocity);
-        text(velocity.knob.cx(),velocity.knob.y-23,"Velocity",12,ink,1,true);
-        velocity.paint(g,panel.input,Panel::entry+2,panel.targets[panel.selected].velocity,1,127,{});
-        velocityDial(true).paint(g,panel.input,id,panel.get(id),0,100,{"%"},panel.depthCC(id));
-        const int x=1045;
-        bool cc=panel.input.active()&&panel.input.kind==pm::ui::Entry::Controller;
-        text(x,427,cc?"CC 0 - 119":"VALUE",12,amber,1,true);
-        text(x,446,cc?"Del to reset":"VARIATION",12,mint,1,true);
-        text(x,471,panel.input.active()?"Enter to set":"Drag to turn",12,theme::sand,1);
-        text(x,489,panel.input.active()?"Esc to cancel":"Click to type",12,theme::sand,1);
+
     }
     void triggers(){
         for(int n=0;n<16;++n){
@@ -331,28 +310,31 @@ class Draw {
             text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
         }
         int current=panel.padIndex();
+        auto book=panel.book();auto route=book.route(first+current);
+        char profile[25],shortName[15];
+        if(route.assigned())book.name(route,profile);
+        else std::snprintf(profile,sizeof profile,"%s",route.silent()?"Silent":"Unassigned");
+        std::snprintf(shortName,sizeof shortName,"%.14s",profile);
         if(panel.surfaceMode){
             panel.padControl.paint(g,panel.targets[panel.selected]);
             panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected));
-            panel.gesture(g,current%8,strokes,strokeNames[current%8]);
+            panel.gesture(g,current%8,strokes,shortName,"Key");
         }
-        else panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])),current%8,strokes);
-        const char* labels[]={"Position","Stick","Pressure"};
-        for(int j=panel.surfaceMode?3:1;j<4;++j){
-            int i=panel.quick(j),var=depthId(i);
-            if(var<0)continue;
-            panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
-                              units(i),var,panel.get(var));
+        else panel.heading(g,parts[route.assigned()?route.part:panel.selected],shortName,first+current,char(std::toupper(keys[current])),current%8,strokes,"Key");
+        if(!panel.surfaceMode){
+            if(route.assigned()){
+                auto recipe=book.recipe(route.index,route.part);char summary[40];
+                if(recipe[execution::Action])std::snprintf(summary,sizeof summary,"Choke / press");
+                else std::snprintf(summary,sizeof summary,"%s %.0f / %.0f",execution::surfaces[int(recipe[execution::Face])],recipe[execution::X],recipe[execution::Y]);
+                text(110,706,summary,13,muted);
+                std::snprintf(summary,sizeof summary,"Hand %.0f%%",recipe[execution::Grip]);text(110,732,summary,13,muted);
+                if(recipe[execution::Action])std::snprintf(summary,sizeof summary,"Pressure only");
+                else if(recipe[execution::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[execution::Velocity]);
+                else std::snprintf(summary,sizeof summary,"From MIDI");
+                text(110,758,summary,13,muted);
+            }else text(110,732,profile,13,muted);
         }
-        panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
-            constexpr const char* symbols[]={"O","C","E","RS","Ca","R","M","X"};
-            int k=action(n);
-            if(n==stop)return {n,'!',"X"};
-            if(k<0)return {n,0,nullptr,false,true};
-            const auto& f=panel.flashes[k/8];
-            char key=n==first+k?char(std::toupper(keys[k])):0;
-            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.stroke()==k%8,k/8==panel.selected,k/8};
-        },panel.book(),panel.keyEditor.note,panel.selected);
+        panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected,false);
     }
     void header(bool multi){
         pm::ui::brand(g,"CHISPA",presetNames[panel.preset]);
@@ -377,6 +359,9 @@ class Draw {
 public:
 #ifdef CHISPA_PORTABLE_UI
     Draw(Portable& context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
+        if(pm::ui::browser::sceneOnly){panel.animate(now);panel.scene.paint(c,true);
+            if(panel.keyEditor.open()&&panel.keyEditor.sceneEdit)panel.keyEditor.project(g,viewport,panel.book(),[&](auto& guide,pm::play::Kind){art::Mesh mesh;mesh.capture=true;mesh.build(panel.pose);guide.patches(mesh,pm::play::Chispa);});
+            panel.dirty=true;return;}
         c.begin(view,bg);
 #else
     Draw(cairo_t* context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
@@ -397,13 +382,14 @@ public:
                         guide.patches(mesh,pm::play::Chispa);
                     });
                 }else editor.guide.clear();
-                editor.paint(g,panel.input,panel.book());
+
             }
             else if(panel.surfaceMode&&panel.pointPad.open)
                 panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected),true);
             else controls();
         }
         triggers();header(multi);
+        if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
         if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef CHISPA_PORTABLE_UI
         cairo_restore(c);
@@ -413,3 +399,4 @@ public:
     }
 };
 } // namespace chispa
+

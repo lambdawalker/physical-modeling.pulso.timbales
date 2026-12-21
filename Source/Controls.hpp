@@ -35,6 +35,8 @@ using Depths=pm::dsp::DepthBank<depthStart,1,LowTune,LowDecay,LowLevel,LowPan,Hi
 constexpr int pointShape=Depths::end;
 using Executions=pm::play::Library<pm::play::Chispa,pointShape+1>;
 constexpr int total=Executions::end;
+constexpr bool retired(int i){return i==Position||i==Scatter||i==Pressure||i==Room;}
+constexpr bool retainedDepth(int i){return i<count&&!retired(i);}
 constexpr int depthId(int i){return i==Position?int(Scatter):Depths::id(i);}
 
 // Stored IDs follow release order, independent of button order.
@@ -104,3 +106,4 @@ struct Event {
     uint8_t data[3];
 };
 } // namespace chispa
+
