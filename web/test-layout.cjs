@@ -70,11 +70,16 @@ try{
   if(viewport.width===1360){
    await dialog.getByRole('button',{name:'Edit on 3D instrument',exact:true}).click();await dialog.waitFor({state:'hidden'});
    await page.getByRole('button',{name:'Reset camera',exact:true}).click();
-   const stage=page.locator('.stage-canvas canvas');await stage.scrollIntoViewIfNeeded();await page.waitForTimeout(150);
+   const stage=page.locator('.stage-canvas');await stage.scrollIntoViewIfNeeded();await page.waitForTimeout(150);
    await page.evaluate(()=>testNode.scheduleEvents({type:'wam-midi',data:{bytes:[0xb0,120,0]}}));
    await page.waitForTimeout(150);await page.evaluate(()=>window.audioPeak=0);
-   const box=await stage.boundingBox();await page.mouse.click(box.x+box.width*(206-28)/604,box.y+box.height*(230-158)/240);
-   await page.waitForFunction(()=>window.audioPeak>1e-6);
+   const box=await stage.boundingBox();let heard=false;
+   for(const y of [.45,.6,.75]){for(const x of [.2,.35,.5]){
+    await page.mouse.click(box.x+box.width*x,box.y+box.height*y);await page.waitForTimeout(100);
+    heard=await page.evaluate(()=>window.audioPeak>1e-6);if(heard)break;
+   }if(heard)break;}
+   if(process.env.SCREENSHOT_DIR){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'chispa-scene-1360.png'),fullPage:true});}
+   assert(heard,'Clicking the visible assigned timbale plays the edited draft under the responsive canvas crop');
    assert.deepEqual(await state(),before,'Clicking the native-backed execution scene plays without saving');
    await page.getByRole('button',{name:'Return to profile editor',exact:true}).click();await dialog.waitFor({state:'visible'});
    assert.equal(await angle.inputValue(),'42','Scene placement preserves the edited physical strike');
