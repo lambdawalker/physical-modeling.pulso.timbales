@@ -24,10 +24,10 @@ void browserLayout(bool catalog) override {
   EM_ASM({Module.chispaCatalog.choices[$0]=[];},Body);
   for(auto s:pairs)EM_ASM({Module.chispaCatalog.choices[$0].push(UTF8ToString($1));},Body,s.name);
   for(int i=0;i<6;i++)EM_ASM({Module.chispaCatalog.profiles.push({id:$0,name:UTF8ToString($1)});},i,presetNames[i]);
-  for(int f=0;f<fx::localCount;f++)EM_ASM({Module.chispaCatalog.categories[$0]=['Microphones','Recording','Mix'];},p.local(mic,f));
-  for(int f=0;f<fx::count;f++)EM_ASM({Module.chispaCatalog.categories[$0]=['Recording','FX'];},p.base+f);
+  for(int f=0;f<fx::localCount;f++)EM_ASM({Module.chispaCatalog.categories[$0]=(['Microphones','Recording','Mix']);},p.local(mic,f));
+  for(int f=0;f<fx::count;f++)EM_ASM({Module.chispaCatalog.categories[$0]=(['Recording','FX']);},p.base+f);
   for(int f=0;f<fx::globalCount;f++)EM_ASM({Module.chispaCatalog.categories[$0]=[$1?'Room Space FX Recording':'Shape FX Recording'];},p.global(f),f>=fx::syncNote&&f<=fx::impulse);
-  for(int f=0;f<pm::model::fields;f++)if(p.options.exposes(f))EM_ASM({Module.chispaCatalog.categories[$0]=['Studio','Model','Player','Outputs'];},p.options.base+f);
+  for(int f=0;f<pm::model::fields;f++)if(p.options.exposes(f))EM_ASM({Module.chispaCatalog.categories[$0]=(['Studio','Model','Player','Outputs']);},p.options.base+f);
  }
  pm::ui::browser::execution(panel.keyEditor,panel.book());
  auto& target=panel.targets[panel.selected];
