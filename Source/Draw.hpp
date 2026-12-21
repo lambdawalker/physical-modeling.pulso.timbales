@@ -232,7 +232,8 @@ class Draw {
             bool on=i==0?pose.threeD:i==1?pose.sticks:i==2 && pose.vibrate;
             g.button(r,names[i],on);
         }
-        g.button(surfaceButton,"Surface",panel.surfaceMode);
+        g.button(surfaceButton,"Edit key profile",panel.keyEditor.open());
+        if(!panel.keyEditor.open())g.button(recordButton,panel.take.bpm?"Finish MIDI":"Record MIDI",panel.take.bpm!=0);
         if (pose.threeD) {
             panel.animate(now);
 #ifdef CHISPA_PORTABLE_UI
@@ -282,40 +283,18 @@ class Draw {
             snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
             text(stageX,449,msg,15,accents[n/8],1,true,a>0 ? std::min(1.,a*4) : 1.);
         } else text(stageX,449,"Play the head, hoop or shell",15,ink,1,true);
-        text(stageX,482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
-            : "Right-click a drum to mute    ·    Drag piano to scroll",13,muted,1);
+        text(441,482,pose.threeD ? "MMB orbit  /  Wheel zoom"
+            : "Right-click to mute",13,muted,1);
     }
     void controls(){
-        static constexpr const char* names[]={"Tuning","Decay","Level","Pan","Hardness",
-            "Position","Humanize","Pressure","Shell pickup","Room send","Output"};
         g.frame({660,74,444,436},theme::surface,11);
-        for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
-        for(int d=0;d<2;++d){
-            int y=119+d*108;
-            text(674,y,d?"02":"01",13,d==panel.selected?mint:muted,0,true);
-            text(674,y+18,d?"MACH":"HEM",12,d==panel.selected?mint:muted,0,true);
-        }
-        for(int i=0;i<Body;++i){
-            if(i==Scatter)continue;
-            int var=depthId(i);
+        for(int i:physicalControls){
+            int var=i<mapStart?depthId(i):-1;auto dial=control(i);auto s=displaySpec(i);
+            g.center({dial.knob.cx()-52,dial.knob.y-36,104,16},s.name,ink,pm::ui::smallBold);
+            dial.paint(g,panel.input,i,panel.get(i),s.lo,s.hi,units(i),i<Body?controller(panel.routes,i):-1,amber);
             if(var>=0)control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
-            auto dial=control(i);
-            auto s=specs[i];
-            text(dial.knob.cx(),dial.cc.y-5,names[i<8?i%4:i-4],12,ink,1,true);
-            dial.paint(g,panel.input,i,panel.values[i],s.lo,s.hi,units(i),controller(panel.routes,i),
-                       amber);
         }
-        auto velocity=velocityDial();
-        int id=depthId(Velocity);
-        text(velocity.knob.cx(),velocity.knob.y-23,"Velocity",12,ink,1,true);
-        velocity.paint(g,panel.input,Panel::entry+2,panel.targets[panel.selected].velocity,1,127,{});
-        velocityDial(true).paint(g,panel.input,id,panel.get(id),0,100,{"%"},panel.depthCC(id));
-        const int x=1045;
-        bool cc=panel.input.active()&&panel.input.kind==pm::ui::Entry::Controller;
-        text(x,427,cc?"CC 0 - 119":"VALUE",12,amber,1,true);
-        text(x,446,cc?"Del to reset":"VARIATION",12,mint,1,true);
-        text(x,471,panel.input.active()?"Enter to set":"Drag to turn",12,theme::sand,1);
-        text(x,489,panel.input.active()?"Esc to cancel":"Click to type",12,theme::sand,1);
+
     }
     void triggers(){
         for(int n=0;n<16;++n){
@@ -337,7 +316,7 @@ class Draw {
             panel.gesture(g,current%8,strokes,strokeNames[current%8]);
         }
         else panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])),current%8,strokes);
-        const char* labels[]={"Position","Stick","Pressure"};
+        const char* labels[]={"Stick","Shell","Output"};
         for(int j=panel.surfaceMode?3:1;j<4;++j){
             int i=panel.quick(j),var=depthId(i);
             if(var<0)continue;
@@ -369,7 +348,9 @@ class Draw {
 public:
 #ifdef CHISPA_PORTABLE_UI
     Draw(Portable& context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
-        if(pm::ui::browser::sceneOnly){panel.animate(now);panel.scene.paint(c,true);panel.dirty=true;return;}
+        if(pm::ui::browser::sceneOnly){panel.animate(now);panel.scene.paint(c,true);
+            if(panel.keyEditor.open()&&panel.keyEditor.sceneEdit)panel.keyEditor.project(g,viewport,panel.book(),[&](auto& guide,pm::play::Kind){art::Mesh mesh;mesh.capture=true;mesh.build(panel.pose);guide.patches(mesh,pm::play::Chispa);});
+            panel.dirty=true;return;}
         c.begin(view,bg);
 #else
     Draw(cairo_t* context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
@@ -390,13 +371,14 @@ public:
                         guide.patches(mesh,pm::play::Chispa);
                     });
                 }else editor.guide.clear();
-                editor.paint(g,panel.input,panel.book());
+
             }
             else if(panel.surfaceMode&&panel.pointPad.open)
                 panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected),true);
             else controls();
         }
         triggers();header(multi);
+        if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
         if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef CHISPA_PORTABLE_UI
         cairo_restore(c);
@@ -406,3 +388,4 @@ public:
     }
 };
 } // namespace chispa
+

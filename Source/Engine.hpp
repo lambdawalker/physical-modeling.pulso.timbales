@@ -4,6 +4,8 @@
 #include "vendor/pulso/common/include/pm/dsp/radiation.hpp"
 #include <atomic>
 #include "Drum.hpp"
+#include "Execution.hpp"
+#include <pm/audio/event_queue.hpp>
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
 #include <pm/midi/order.hpp>
@@ -14,13 +16,16 @@ class Engine {
     int shape=0;
     std::array<float,total> executionData{};
     pm::play::Controls displacement;
-    pm::play::Book book()const{return Executions::book(executionData.data(),2);}
+    execution::Book book()const{return execution::book(executionData.data(),canonical.data(),patch.data());}
+    std::array<float,execution::size> canonical{};
+    execution::Envelope hands[maxSlots];
+    float material[execution::Materials]{45,14,20,30,45};
     pm::dsp::LiveDepths<Depths> depths;
     pm::dsp::Offsets<Depths,count> offset[2];
     double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
 
     Drum drums[maxSlots];
-    pm::dsp::Room room;
+
     std::array<double,count> current{};
     Patch target{};
     double rate=0, smoothing=0, wheel=0, aim=-1;
@@ -32,45 +37,49 @@ class Engine {
         for(int d=0;d<2;++d)offset[d].reset(d);
         for (int d=0; d<maxSlots; ++d) {
             drums[d].prepare(rate,d);
-            hits[d]=0;
+            hits[d]=0;hands[d]={};
         }
-        room = {};
-        room.setup(rate,1);
+
         clock=0;
     }
-    void strike(int d,int stroke,int value,contact::Location point={},const pm::play::Profile* execution=nullptr) {
-        auto& offsets=offset[d];
-        if(stroke!=Choke){
-            offsets.begin(patch,specs,depths.active);
-            value=offsets.rng.midi(value,depths.active[depthId(Velocity)],1);
-            if(execution)offsets.delta[Pressure]=(*execution)[pm::play::Pressure]-patch[Pressure];
-            else if(point.face){
-                offsets.rng.point(point.x,point.y,depths.active[depthId(TargetX)],
-                                  depths.active[depthId(TargetY)],shape);
-            }
-        }
+    void execute(int d,execution::Recipe q,int value,int channel=-1,int visual=0) {
+        using namespace execution;
+        auto& offsets=offset[d];offsets.begin(patch,chispa::specs,depths.active);
+        if(channel>=0){displacement.select(book().mode());q.set(X,q[X]+displacement.delta(channel,0));q.set(Y,q[Y]+displacement.delta(channel,1));}
+        if(aim>=0)q.set(Y,64-aim*64);
+        q.project();q.samplePosition(offsets.rng);
+        if(q[Fixed])value=int(q[execution::Velocity]);
+        value=offsets.rng.midi(value,q[VelocityVar],1);
+        q.set(Grip,offsets.rng.apply(q[Grip],0,100,q[GripVar]));
+        q.set(Angle,offsets.rng.apply(q[Angle],0,75,q[AngleVar]));
         auto& response=drums[d].responseModel;
-        if(stroke!=Choke&&studio.options.kind!=pm::model::legacy){
-            auto g=studio.perform(d);
-            response=studio.emitters[d].response;
+        if(!q[Action]&&studio.options.kind!=pm::model::legacy){
+            auto g=studio.perform(d,true);response=studio.emitters[d].response;
             if(response.restart)drums[d].separate();
             g.power*=response.drive;value=g.velocity(value);
-            if(point.face){point.x=g.shift(point.x,g.dx);point.y=g.shift(point.y,g.dy);}
-            else offsets.delta[Position]+=g.dy;
+            q.set(X,g.shift(q[X],g.dx));q.set(Y,g.shift(q[Y],g.dy));q.project();
             offsets.delta[Hardness]-=response.soft*55+g.tilt*15;
             if(studio.options.linked())drums[1-d].sympathize(.009*value/127.);
         }
-        const bool mutedContact=stroke==Muted&&point.face;
-        if(stroke!=Choke&&point.face){
-            if(point.face==contact::shell)stroke=Cascara;
-            else if(point.face==contact::rim)stroke=point.y>=102?Rimshot:Rim;
-            else if(stroke==Rim||stroke==Cascara)stroke=Open;
-        }
-        double r=drums[d].strike(stroke,value/127.,offsets.read(Hardness,patch[Hardness],specs)*.01,
-            aim<0 ? offsets.read(Position,patch[Position],specs)*.01 : aim,patch[Scatter]*.01,point,mutedContact);
-        studio.emit(d,pm::acoustic::drum(d?17.78:16.51,16,point.face,
-            point.face?point.x/127.:.5,point.face?point.y/127.:.5-.5*r,d?18:-18));
-        hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|stroke);
+        hands[d].start(q);
+        contact::Location resting{contact::head,static_cast<unsigned char>(q[HandX]),static_cast<unsigned char>(q[HandY])};
+        drums[d].place(resting,q[HandArea]*.01);
+        Impact hit;
+        hit.point={contact::Area(1+int(q[Face])),static_cast<unsigned char>(q[X]),static_cast<unsigned char>(q[Y])};
+        hit.velocity=value/127.;hit.hardness=offsets.read(Hardness,patch[Hardness],chispa::specs)*.01;
+        hit.mass=material[Mass];hit.diameter=material[Diameter];hit.flex=material[Flex];
+        hit.friction=material[Friction]*.01;hit.restitution=material[Restitution]*.01;
+        hit.angle=q[Angle];hit.contactPoint=q[ContactPoint];hit.speed=q[Speed];hit.direction=q[Direction];hit.follow=q[Follow];
+        hit.withdraw=q[WithdrawOn];hit.withdrawAfter=q[WithdrawAfter];hit.withdrawal=q[Withdraw];
+        double r=0;
+        if(q[Action]){drums[d].choke();visual=Choke;}else r=drums[d].strike(hit);
+        studio.emit(d,pm::acoustic::drum(d?17.78:16.51,16,hit.point.face,hit.point.x/127.,hit.point.y/127.,d?18:-18));
+        hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|visual);
+    }
+    void strike(int d,int stroke,int value,contact::Location point={}) {
+        auto q=book().recipe(stroke,d);
+        if(point.face){q.set(execution::Face,point.face-1);q.set(execution::X,point.x);q.set(execution::Y,point.y);}
+        execute(d,q,value,-1,stroke);
     }
     void message(const uint8_t* data) {
         int ch=data[0]&15;
@@ -80,7 +89,7 @@ class Engine {
             displacement.receive(book().mode(),ch,key,value);
             if(depths.control(key,value))return;
             if(key<120){
-                for(int j=0;j<Body;++j)if(routes[j]==key+1){
+                for(int j=0;j<Body;++j)if(!retired(j)&&routes[j]==key+1){
                     auto s=specs[j];
                     set(j,s.lo+(s.hi-s.lo)*value/127.f);
                     target[j]=j==Master?float(std::pow(10.,patch[j]*.05)):patch[j];
@@ -100,9 +109,9 @@ class Engine {
                 }
             }
             switch (key) {
-            case 1: if(!routes[Pressure])wheel=value/127.; break;
+            case 1: for(auto& h:hands)h.takeover(value/127.); break;
             case 20: if(!routes[Position])aim=value/127.; break;
-            case 121: wheel=0; aim=-1; break;
+            case 121: wheel=0; aim=-1;for(auto& h:hands)h.takeover(0);break;
             case 120: case 123: resetSound(); break;
             }
         }
@@ -110,9 +119,7 @@ class Engine {
         auto route=book().route(key);
         if(route.silent())return;
         if(route.assigned()){
-            auto p=displacement.strike(book(),route,ch,offset[route.part].rng);
-            contact::Location location{contact::Area(1+p[pm::play::Face]),(unsigned char)p[pm::play::X],(unsigned char)p[pm::play::Y]};
-            strike(route.part,p[pm::play::Gesture],value,location,&p);return;
+            execute(route.part,book().recipe(route.index,route.part),value,ch,route.index%8);return;
         }
         if (key==stop) { resetSound(); return; }
         int n=action(key);
@@ -125,11 +132,15 @@ class Engine {
     }
 public:
     pm::dsp::studio::Rack<2> studio{.91,1.02,.78};
+    Engine(){studio.options.instrumentOwned=true;}
     pm::engines::strike::StickInput input;
+    pm::audio::EventQueue<execution::Audition,16> drafts;
     Patch patch=defaults;
     Routes routes{};
     std::array<bool,Body> changed{};
     float get(unsigned i) const {
+        if(i>=execution::materialStart&&i<execution::end)return material[i-execution::materialStart];
+        if(i>=execution::first&&i<execution::materialStart)return canonical[i-execution::first];
         if(i>=Executions::first)return i<total?executionData[i]:0;
         if(i==pointShape)return float(shape);
         if(i>=depthStart)return i<Depths::end?depths.patch[i]:0;
@@ -140,6 +151,8 @@ public:
         return i<count ? patch[i] : hits[i-count];
     }
     void set(unsigned i, float value) {
+        if(i>=execution::materialStart&&i<execution::end){material[i-execution::materialStart]=execution::clean(i,value);return;}
+        if(i>=execution::first&&i<execution::materialStart){canonical[i-execution::first]=execution::clean(i,value);return;}
         if(i>=Executions::first){if(i<total)executionData[i]=Executions::clean(i,value);return;}
         if(i==pointShape){shape=int(clean(i,value));return;}
         if(i>=depthStart){depths.set(i,value);return;}
@@ -184,6 +197,7 @@ public:
                     drums[d].tune(live(d,4*d),live(d,4*d+1),int(patch[Body]));
             };
             if ((clock++&15)==0) tune();
+            if(!i)drafts.drain([&](const execution::Audition& a){if(a.part>=0&&a.part<maxSlots)execute(a.part,a.recipe,a.velocity);});
             if(!i)input.auditions.drain([&](const contact::Touch& tap){
                 if(tap.velocity)strike(tap.part,tap.art,tap.velocity,tap.aim.point);
                 else drums[tap.part].place(tap.aim.point);
@@ -199,7 +213,7 @@ public:
             }
             double l=0,r=0,send=0;
             for (int d=0; d<maxSlots; ++d) {
-                double x=drums[d].tick(std::max(wheel,live(d,Pressure)*.01), live(d,Shell)*.01)
+                double x=drums[d].tick(hands[d].tick(rate),live(d,Shell)*.01)
                          *live(d,4*d+2)*.0046;
                 double pan=live(d,4*d+3)*.01;
                 x=studio.process(d,x,drums[d].radiation.scaled(live(d,4*d+2)*.0046));
@@ -219,8 +233,7 @@ public:
                     pair.right[i]=limit(b);
                 } else { l+=a; r+=b; }
             }
-            double wl,wr;
-            room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            double wl=0,wr=0;
             studio.returns(send,wl,wr);
             studio.monitor((send+.5*(wl+wr))*current[Master]);
             auto pair=multi ? buses.wet() : buses.voice(0);
@@ -230,3 +243,4 @@ public:
     }
 };
 } // namespace chispa
+

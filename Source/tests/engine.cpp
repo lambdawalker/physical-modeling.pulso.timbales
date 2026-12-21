@@ -95,7 +95,7 @@ void sound() {
         patch[i]=specs[i].hi;
         auto delta=difference(base,bounce(score,patch));
         printf("%s %.4f\n",specs[i].symbol,delta);
-        assert(delta>.01 && clean(i,NAN)==defaults[i]);
+        assert((retired(i)||delta>.01) && clean(i,NAN)==defaults[i]);
     }
     for (auto patch:presets) {
         auto ref=bounce(score,patch);
@@ -186,13 +186,13 @@ void editor() {
                 assert(p.surface(x(u),y(v+int(.454*drum.radius)+42))==8*d+Cascara);
             }
         }
-        for (int i=0;i<Body;++i) {
-            auto r=control(i).knob;
-            p.down(x(r.cx()+(i==Scatter?22:0)),y(r.cy()),false,write);
-            p.move(0,r.cy()+200,write); assert(p.values[i]==specs[i].lo);
-            p.move(0,r.cy()-200,write); assert(p.values[i]==specs[i].hi);
+        for (int i:physicalControls) {
+            auto r=control(i).knob;auto spec=displaySpec(i);
+            p.down(x(r.cx()),y(r.cy()),false,write);
+            p.move(0,r.cy()+200,write);assert(p.get(i)==spec.lo);
+            p.move(0,r.cy()-200,write);assert(p.get(i)==spec.hi);
             p.up(0,0);
-            p.down(x(r.cx()+(i==Scatter?22:0)),y(r.cy()),true,write); assert(p.values[i]==(i==Scatter?0:defaults[i]));
+            p.down(x(r.cx()),y(r.cy()),true,write);assert(p.get(i)==spec.initial);
         }
         auto enter=[&](Rect r,const char* value){
             p.down(x(r.cx()),y(r.cy()),false,write);
@@ -200,19 +200,8 @@ void editor() {
             while(*value)p.type(*value++,write);
             p.type(13,write);assert(!p.input.active());
         };
-        enter(pm::ui::dockDial(3,true).value,"23");
-        assert(p.get(depthId(Pressure))==23&&p.get(Pressure)==defaults[Pressure]);
-        enter(velocityDial().value,"112");
-        assert(p.targets[p.selected].velocity==112);
-        enter(velocityDial(true).value,"12");assert(p.get(depthId(Velocity))==12);
-        p.surfaceMode=true;
-        enter(pm::ui::PointPad::number(0),"93");
-        assert(p.targets[p.selected].value(0)==93);
-        p.surfaceMode=false;
         enter(control(Master).value,"-6.5");assert(p.values[Master]==-6.5f);
-        enter(control(Scatter).value,"25");assert(p.values[Scatter]==25);
-        enter(control(Scatter).value,"0");assert(!p.values[Scatter]);
-        enter(control(Scatter).value,"25");assert(p.values[Scatter]==25);
+        enter(control(execution::materialStart+execution::Mass).value,"61");assert(p.get(execution::materialStart+execution::Mass)==61);
         enter(control(Hardness).cc,"20");
         assert(controller(p.routes,Hardness)==20 && controller(p.routes,Position)==-1);
         auto badge=control(Hardness).cc;
@@ -262,3 +251,4 @@ int main() {
     executionKeys();
     sound(); editor(); performance();
 }
+

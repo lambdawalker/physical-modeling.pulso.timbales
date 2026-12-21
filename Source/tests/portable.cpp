@@ -14,7 +14,7 @@ int main(int argc,char** argv) {
         auto write=[&](int i,float v){editor.feedback(i,v);};
         editor.keyEditor.choose(36,0);
         auto book=editor.book();
-        editor.keyEditor.assign(book,{0,0},write);
+        editor.keyEditor.ensure(book);editor.keyEditor.sceneEdit=true;
         Draw(output,editor,{1120,800});
         auto& guide=editor.keyEditor.guide;
         assert(guide.visible&&guide.part==0);
@@ -22,7 +22,8 @@ int main(int argc,char** argv) {
         assert(editor.down(x,y,false,write)<0);
         editor.move(x+16,y,write);
         assert(editor.up(x+16,y)<0&&editor.keyEditor.open());
-        assert(book.read(book.route(36))[pm::play::X]>64);
+        assert(editor.keyEditor.draft.recipe[execution::X]>64);
+        assert(book.recipe(0)[execution::X]==64);
         Draw(output,editor,{1344,960});
         assert(guide.visible&&std::abs(guide.anchorX-x-16)<3);
     }
@@ -74,31 +75,21 @@ int main(int argc,char** argv) {
     auto edit=[](int,float){};
     panel.down(206,230,false,edit);
     assert(panel.up(206,230)==first+Center);
-    assert(panel.surfaceMode && panel.sendTouch && panel.pending.aim.point.face==xy::head);
+    assert(!panel.surfaceMode && panel.sendTouch && panel.pending.aim.point.face==xy::head);
     panel.sendTouch=false;
-    panel.down(placeButton.cx(),placeButton.cy(),false,edit);
-    panel.down(206,230,false,edit);
-    assert(panel.up(206,230)<0 && panel.sendTouch && !panel.pending.velocity);
-    panel.record();
-    auto& events=panel.take.events;
-    assert(events.size()==3&&events[0].number==1&&events[1].number==106&&events[2].number==107);
-    panel.feedback(Pressure,100);
-    assert(events.back().number==1&&events.back().value==127);
+    panel.record();auto& events=panel.take.events;
     for(int i=0;i<3;i++){
-        panel.sendTouch=false;
-        panel.down(Pad::area(i).cx(),Pad::area(i).cy(),false,edit);
-        panel.down(Pad::fire.cx(),Pad::fire.cy(),false,edit);
-        assert(panel.sendTouch && panel.pending.aim.point.face==i+1);
+        panel.targets[0].aim.point={xy::Area(i+1),64,64};
+        panel.strike(0,Open);assert(panel.sendTouch&&panel.pending.aim.point.face==i+1);
         panel.feedback(pointMeter,panel.pending.aim.point.pack());
         assert(panel.targets[0].last==panel.pending.aim.point);
         Draw(output,panel,{1120,800});
     }
-    assert(events.size()==19&&events[14].number==104&&events[14].value==127);
-    assert(events[15].number==102&&events[16].number==103&&events[17].number==first);
-    assert(!pm::midi::encodeTrack(events,panel.take.bpm).empty());
+    assert(!events.empty()&&!pm::midi::encodeTrack(events,panel.take.bpm).empty());
     panel.down(views[0].cx(),views[0].cy(),false,edit);
     assert(!panel.pose.threeD);
     Draw(output,panel,{1120,800},true);
     assert(panel.surface(206,230)>=0);
     std::puts("Portable editor, glyphs, picking, resize and 2D fallback passed");
 }
+

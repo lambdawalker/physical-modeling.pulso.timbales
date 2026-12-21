@@ -1,5 +1,7 @@
 # Chispa
 
+The current development build uses canonical physical execution profiles and shared native/HTML editors. See [Execution ownership and migration](docs/Execution.md) for parameter compatibility, changed sound recall and editing workflows.
+
 **[▶ Play Chispa in your browser](https://lambdawalker.github.io/physical-modeling.pulso.timbales/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases/latest)
 
 [Open the Chispa guide](https://lambdawalker.github.io/physical-modeling.pulso.timbales/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
@@ -202,3 +204,4 @@ For the browser build, activate Emscripten 4.0.22 and run `scripts/web.sh --sdk 
 After the Pages workflow deploys this revision, [play Chispa in your browser](https://lambdawalker.github.io/physical-modeling.pulso.timbales/play/).
 
 The HTML editor follows the native concentric-knob and piano design, with separate CC assignments and a visible Web MIDI input selector. Hover the piano or 3D scene to use computer-keyboard shortcuts. In both the VST and web editors, hold Shift when starting a drag on the inner knob to adjust its outer variation ring.
+
