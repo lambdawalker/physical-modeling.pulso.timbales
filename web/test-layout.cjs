@@ -14,8 +14,26 @@ try{
   assert.deepEqual(pickup,{initial:65,value:65},'Fresh primary pair pickup starts above the heads in metadata and audio');
   for(const id of [9,10,11,13])assert.equal(await page.locator(`.controls-panel .knob[data-base="${id}"]`).count(),0,'Retired fields are not ordinary controls');
   const state=()=>page.evaluate(()=>testNode.getState());
-  const showCamera=async()=>{const controls=page.locator('details.camera-controls');if(!await controls.evaluate(e=>e.open))await controls.locator('summary').click();};
+  const showCamera=async()=>{const controls=page.locator('details.camera-settings');if(!await controls.evaluate(e=>e.open))await controls.locator('summary').click();};
+  const slots=page.locator('.slot-strip .slot-card[data-slot]');assert.equal(await slots.count(),2);
+  assert.equal(await page.locator('.add-drum').isVisible(),false);assert.equal(await page.locator('.remove-drum').isVisible(),false);
+  for(const [index,name]of ['Hembra','Macho'].entries()){
+   assert((await slots.nth(index).getAttribute('aria-label')).includes(name),'Slot cards expose the native part name');
+   await slots.nth(index).click();assert.equal(await slots.nth(index).getAttribute('aria-pressed'),'true');
+  }
+  await slots.first().click();
+  for(const [preset,code]of [['0','MINI'],['5','SALSA'],['3','LRG']]){
+   await page.locator('.drum-preset').selectOption(preset);
+   await page.waitForFunction(code=>[...document.querySelectorAll('.slot-strip .slot-card[data-slot]')].every(b=>b.textContent.includes(code)),code);
+  }
   const before=await state();
+  for(const command of ['vibration','hands']){
+   const toggle=page.locator(`.stage-panel [data-command="${command}"]`),enabled=await toggle.getAttribute('aria-pressed');
+   assert(['true','false'].includes(enabled),'Scene toggle reflects native state');
+   await toggle.click();await page.waitForFunction(({command,enabled})=>document.querySelector(`.stage-panel [data-command="${command}"]`).getAttribute('aria-pressed')!==enabled,{command,enabled});
+   await toggle.click();await page.waitForFunction(({command,enabled})=>document.querySelector(`.stage-panel [data-command="${command}"]`).getAttribute('aria-pressed')===enabled,{command,enabled});
+  }
+  assert.deepEqual(await state(),before,'Scene visibility toggles do not change audio parameters');
   const aim=page.locator('.aim-panel');
   assert.deepEqual(await aim.locator('[data-surface]').allTextContents(),['S1','S2','S3']);
   await aim.getByRole('button',{name:'Surface 2: Rim',exact:true}).click();

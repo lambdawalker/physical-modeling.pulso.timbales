@@ -11,6 +11,19 @@ const editor=await create({wasmBinary:fs.readFileSync(path.join(root,'editor.was
 const act=(id,value=0,other=0)=>{editor._pulso_ui_action(id,value,other);editor._pulso_ui_layout(0);};
 const previews=()=>states.filter(s=>s[0]==='executionPreview');
 editor._pulso_ui_init(1120,800,48000);editor._pulso_ui_layout(1);
+assert.deepEqual(layout.slots,[{name:'Hembra',code:'LRG'},{name:'Macho',code:'LRG'}]);
+assert.equal(layout.slots.length,layout.count);
+for(const [preset,code]of ['MINI','COMP','STD','LRG','DEEP','SALSA'].entries()){
+ act(2,preset);assert.deepEqual(layout.slots,[{name:'Hembra',code},{name:'Macho',code}]);
+ act(0,1);assert.equal(layout.slot,1);assert.equal(layout.slots[layout.slot].name,'Macho');
+ act(0,0);assert.equal(layout.slots[layout.slot].name,'Hembra');
+}
+act(2,3);
+for(const [action,field]of [[10,'vibration'],[11,'hands']]){
+ const enabled=layout.camera[field];assert.equal(typeof enabled,'boolean');
+ act(action);assert.equal(layout.camera[field],!enabled);
+ act(action);assert.equal(layout.camera[field],enabled);
+}
 assert.deepEqual(layout.aim.surfaces.map(s=>s.shape),[1,2,0]);
 assert.deepEqual(layout.aim.surfaces.map(s=>s.id),[1,2,3]);
 act(20,36);
@@ -48,4 +61,4 @@ assert.deepEqual(preview.slice(2,9),[31,92,23,45,61,1,2]);assert.equal(writes.le
 act(0,1);assert.equal(layout.aim.spreadX,0);assert.equal(layout.aim.spreadY,0);
 act(20,36);assert.deepEqual(layout.key.values,stored);
 editor._pulso_ui_destroy();
-console.log('Chispa surface descriptors, 3D draft playback, camera navigation and transient map isolation passed');
+console.log('Chispa slot labels/toggles, surface descriptors, 3D draft playback, camera navigation and transient map isolation passed');
