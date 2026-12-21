@@ -37,8 +37,11 @@ void browserLayout(bool catalog) override {
  }
  auto& target=panel.targets[panel.selected];
  auto& area=panel.workshop[panel.selected];
+ EM_ASM({Module.chispaSlots=[];});
+ for(int part=0;part<2;part++)EM_ASM({Module.chispaSlots.push({name:UTF8ToString($0),code:UTF8ToString($1)});},parts[part],codes[panel.preset]);
+ EM_ASM({Module.chispaView=({vibration:!!$0,hands:!!$1});},panel.pose.vibrate,panel.pose.sticks);
  EM_ASM({Module.chispaArea=({spreadX:$0,spreadY:$1,rotation:$2,variationShape:$3});},area.spreadX,area.spreadY,area.rotation,area.shape);
- EM_ASM({Module.onLayout({slot:$0,count:2,max:2,profile:$1,profileNote:$2,catalog:Module.chispaCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$3,pitch:$4,zoom:$5,x:$6,y:$7,focus:!!$8},aim:Object.assign({x:$9,y:$10,face:$11,velocity:$12,surfaces:Module.chispaSurfaces},Module.chispaArea),work:{recording:!!$13,message:UTF8ToString($14)}});},panel.selected,panel.preset,first+panel.padIndex(),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,target.aim.point.x,target.aim.point.y,target.aim.point.face?target.aim.point.face:1,target.velocity,panel.take.bpm!=0,panel.take.status);
+ EM_ASM({Module.onLayout({slot:$0,count:2,max:2,slots:Module.chispaSlots,profile:$1,profileNote:$2,catalog:Module.chispaCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:Object.assign({yaw:$3,pitch:$4,zoom:$5,x:$6,y:$7,focus:!!$8},Module.chispaView),aim:Object.assign({x:$9,y:$10,face:$11,velocity:$12,surfaces:Module.chispaSurfaces},Module.chispaArea),work:{recording:!!$13,message:UTF8ToString($14)}});},panel.selected,panel.preset,first+panel.padIndex(),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,target.aim.point.x,target.aim.point.y,target.aim.point.face?target.aim.point.face:1,target.velocity,panel.take.bpm!=0,panel.take.status);
 }
 void browserAction(int action,float value,float other) override {
  if(!std::isfinite(value)||!std::isfinite(other))return;
