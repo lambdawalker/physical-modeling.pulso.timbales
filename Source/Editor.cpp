@@ -101,9 +101,7 @@ class Editor final : public UI {
             panel.dirty=true;repaint();return true;
         }
         finish();
-        if(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierControl)){
-            int note=panel.noteAt(x,y);if(note>=0&&note<128){panel.keyEditor.choose(note,panel.selected);repaint();return true;}
-        }
+        if(e.press&&e.button==kMouseButtonLeft&&panel.editKey(x,y,e.mod&kModifierControl)){repaint();return true;}
         if (e.press) play(panel.down(x,y,e.button==kMouseButtonRight,[this](int i,float v){write(i,v);}));
         else play(panel.up(x,y));
         repaint();

@@ -168,7 +168,7 @@ int main(int argc,char** argv) {
                     audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN),p);
                 break;
             case SDL_MOUSEBUTTONDOWN:
-                if(e.button.button==SDL_BUTTON_LEFT&&(SDL_GetModState()&KMOD_CTRL)){int note=p.noteAt(x(e.button.x),y(e.button.y));if(note>=0&&note<128){p.keyEditor.choose(note,p.selected);p.dirty=true;break;}}
+                if(e.button.button==SDL_BUTTON_LEFT&&p.editKey(x(e.button.x),y(e.button.y),SDL_GetModState()&KMOD_CTRL))break;
                 audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write),p);
                 break;
             case SDL_MOUSEBUTTONUP:{

@@ -12,7 +12,14 @@ int main(int argc,char** argv) {
     {
         Panel editor;
         auto write=[&](int i,float v){editor.feedback(i,v);};
-        editor.keyEditor.choose(36,0);
+        auto keyboard=editor.keyboard();auto oldEdit=keyboard.configure(36),key=keyboard.keys[36].rect;
+        editor.down(oldEdit.cx(),oldEdit.cy(),false,write);editor.up(oldEdit.cx(),oldEdit.cy());
+        assert(!editor.keyEditor.open());
+        int writes=0;auto oldQuick=pm::ui::dockDial(1).knob;
+        editor.down(oldQuick.cx(),oldQuick.cy(),false,[&](int,float){writes++;});editor.up(oldQuick.cx(),oldQuick.cy());
+        assert(writes==0&&editor.drag<0&&!editor.input.active());
+        assert(!editor.editKey(key.cx(),key.y+key.h-4,false));
+        assert(editor.editKey(key.cx(),key.y+key.h-4,true)&&editor.keyEditor.note==36);
         auto book=editor.book();
         editor.keyEditor.ensure(book);editor.keyEditor.sceneEdit=true;
         Draw(output,editor,{1120,800});

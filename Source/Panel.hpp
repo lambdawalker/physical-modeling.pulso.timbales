@@ -186,10 +186,6 @@ public:
         padControl.part=d;
         return true;
     }
-    int quick(int j) const{
-        const int controls[]={Hardness,Shell,Master};
-        return controls[j-1];
-    }
     pm::ui::PianoLabel pianoLabel(int n)const{
         auto now=Clock::now();
         constexpr const char* symbols[]={"O","C","E","RS","Ca","R","M","X"};
@@ -275,6 +271,11 @@ public:
     bool scroll(int x,int y,double steps,bool ctrl=false,bool shift=false) {
         if(keyEditor.scroll(x,y,steps,ctrl,shift,book())){dirty=true;return true;}
         return wheel(x,y,steps);
+    }
+    bool editKey(int x,int y,bool ctrl){
+        int note=noteAt(x,y);
+        if(!ctrl||note<0||note>127)return false;
+        keyEditor.choose(note,selected);dirty=true;return true;
     }
     void feedback(unsigned i,float v) {
         if(i>=execution::materialStart&&i<execution::end){material[i-execution::materialStart]=execution::clean(i,v);dirty=true;return;}
@@ -368,11 +369,6 @@ public:
         dirty=true;
         input.cancel();
         if(!picking){
-            if(int midi=keyboard().configAt(x,y);midi>=0){
-                keyEditor.choose(midi,action(midi)<0?selected:action(midi)/strokes);
-                pointPad.open=false;rebuild();
-                return -1;
-            }
             bool editing=keyEditor.open();
             bool viewControl=std::any_of(std::begin(views),std::end(views),[&](Rect r){return r.contains(x,y);});
             bool handled=keyEditor.down(x,y,right,input,book(),write,viewControl);
@@ -404,11 +400,6 @@ public:
             if(right)stroke[selected]=0;
             else{drag=-2;turn={y,float(stroke[selected])};}
             return -1;
-        }
-        for(int j=surfaceMode?3:1;j<4;++j){
-            int i=quick(j),var=depthId(i);
-            if(var<0)continue;
-            if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
         }
         if(surfaceMode){
             auto& t=targets[selected];
