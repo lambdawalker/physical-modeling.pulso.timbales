@@ -15,6 +15,8 @@ Chispa resolves every played key to a timbale and a physical profile. The drum r
 
 The released Open position, Position scatter and Hand pressure parameters are hidden compatibility slots. Their authored values are imported into unsaved canonical recipes. The legacy Room send and room stage are retired; Common's recording panel owns room processing. Common's former generic mass, diameter, angle, contact-duration, rebound and material overlays are also reserved and hidden because the physical stick and instrument own those quantities. Their synthetic response multipliers are not retained. Tuning, decay, level, pan, material and pickup variation remain attached to their shared controls.
 
+Common Player is an optional shared performer layer over the authored per-key recipe. Disable its hand/style humanization to use the exact authored profile behavior, including only that profile's chosen variation.
+
 ## Sound generation
 
 Head contact projects onto the circular membrane's radial and angular modes. The finite stick footprint determines how much of a near-edge strike reaches the hoop. Moving around the rim or shell changes the corresponding wall modes. Rim/head overlap varies continuously with the contact geometry. There is no technique-specific gain table, spectral multiplier, forced double hit or separate muted-sound branch.
