@@ -97,8 +97,9 @@ try{
   await search.fill('Open position');assert.equal(await page.locator('.controls-panel .knob').count(),0);await search.press('Escape');
   await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');await page.selectOption('#view','html');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');assert.deepEqual(await state(),saved);
   if(viewport.width===1360){
+   await page.getByRole('button',{name:'Reset camera',exact:true}).click();
    await showCamera();
-   await page.getByRole('button',{name:'Reset camera',exact:true}).click();await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+   await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();
    await page.waitForFunction(()=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.landscape;return c&&!c.focus&&c.zoom>1;});
    const landscape=await camera();await page.setViewportSize({width:390,height:844});
    await page.waitForFunction(before=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.portrait;return c?.focus&&c.zoom>before.zoom&&c.x!==before.x;},landscape);
