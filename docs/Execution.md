@@ -47,6 +47,14 @@ The small audition map beside the HTML piano and direct native 3D taps are trans
 
 The native main view uses direct instrument taps and a read-only profile summary; it does not expose a separate main 2D map. Its canonical execution editor provides the same physical surface chart as HTML.
 
+## Pair microphones
+
+Both timbales share one pair of recording capsules. Their source positions and common pickup envelope now follow the selected pair's diameters and depth. The 3D microphones use those same centimetre coordinates, including Art's body-centre offset and axis scales; changing the selected timbale does not move a shared capsule.
+
+Fresh primary A pickups start at 65° elevation above the heads. This changes the fresh spatial recording sound intentionally. Saved elevation values, including an authored 0° side placement, remain unchanged on recall and reactivation; microphone B keeps its existing default. Correcting the old fixed pair geometry also changes spatial sound paths in recalled projects, while preserving all stored parameter values.
+
+Fresh and reset camera views frame the drum bodies and active microphone capsules. Existing camera poses remain intact when restoring them or changing a pair; the camera adjustment does not move a microphone or alter audio.
+
 ## Compatibility
 
 All released parameter indices remain reserved, including the original execution library, output meters, MIDI assignments, Common recording parameters and Common model parameters. The canonical profile bank starts after the released Common model fields. Shared stick additions follow that bank.
@@ -73,7 +81,7 @@ The standalone application uses Common's `LocalExecution` storage. It imports th
 
 Chispa has no native step sequencer, so it exposes no synthetic Steps panel. Surface MIDI export records the local audition and scene strokes; recording host MIDI remains the host's workflow. Internal fields, meters, key storage and retired controls remain outside ordinary controls and search. Search matches current/all-timbale names and categories, with owner labels for all-slot matches.
 
-Common presentation, physical contact helpers and CI are pinned to `341b4b5844a52c42b4590627be27cdd6e5003b87` ([Common #30](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/30)). This is a development dependency pin; no release is implied.
+Common presentation, physical contact helpers and CI are pinned to `0760005ca35f4058be7a24f1f40f9465f3f3bcef` ([Common #30](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/30)). This is a development dependency pin; no release is implied.
 
 ## Verification
 

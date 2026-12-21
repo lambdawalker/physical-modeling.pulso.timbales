@@ -124,6 +124,7 @@ void editor() {
     assert(engine.get(Hardness)==100 && !engine.changed[Hardness]);
     for (Canvas view: {Canvas{840,600},Canvas{1120,800},Canvas{2240,1600},Canvas{1301,949}}) {
         Panel p;
+        p.pose.resetView();p.cameraChanged(); // Existing camera pose and fixed hit coordinates.
         auto write=[&](int i,float v){p.feedback(i,v);};
         auto x=[&](int u){return view.localX(view.x()+std::round((u+.5)*view.scale()));};
         auto y=[&](int v){return view.localY(view.y()+std::round((v+.5)*view.scale()));};
@@ -165,7 +166,8 @@ void editor() {
         assert(p.up(300,252)==-1 && p.pose.yaw!=original.yaw && p.pose.pitch!=original.pitch);
         assert(p.wheel(450,211,1) && p.pose.zoom>1);
         button(5);
-        assert(p.pose.yaw==original.yaw && p.pose.zoom==1);
+        Panel fitted;
+        assert(p.pose.yaw==original.yaw && p.pose.zoom==fitted.pose.zoom&&p.pose.pan.y==fitted.pose.pan.y);
         button(1); button(2);
         assert(!p.pose.sticks && !p.pose.vibrate);
         button(0);

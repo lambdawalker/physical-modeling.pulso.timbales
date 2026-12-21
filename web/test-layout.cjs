@@ -10,6 +10,8 @@ try{
   await page.addInitScript(()=>{window.audioPeak=0;const Node=AudioWorkletNode;window.AudioWorkletNode=class extends Node{constructor(...args){super(...args);window.testNode=this;const meter=args[0].createAnalyser();this.connect(meter);const samples=new Float32Array(meter.fftSize);setInterval(()=>{meter.getFloatTimeDomainData(samples);for(const value of samples)window.audioPeak=Math.max(window.audioPeak,Math.abs(value));},10);}};});
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?view=html`);await page.locator('#start').click();await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Ready',null,{timeout:60000});
   await page.locator('.pulso-product').waitFor();
+  const pickup=await page.evaluate(async()=>{const info=await testNode.getParameterInfo();const entry=Object.entries(info).find(([,p])=>p.label==='Pickup 1 Elevation');return entry&&{initial:entry[1].defaultValue,value:(await testNode.getParameterValues(false,entry[0]))[entry[0]].value};});
+  assert.deepEqual(pickup,{initial:65,value:65},'Fresh primary pair pickup starts above the heads in metadata and audio');
   for(const id of [9,10,11,13])assert.equal(await page.locator(`.controls-panel .knob[data-base="${id}"]`).count(),0,'Retired fields are not ordinary controls');
   const state=()=>page.evaluate(()=>testNode.getState());
   const showCamera=async()=>{const controls=page.locator('details.camera-controls');if(!await controls.evaluate(e=>e.open))await controls.locator('summary').click();};
@@ -100,7 +102,7 @@ try{
    await page.getByRole('button',{name:'Reset camera',exact:true}).click();
    await showCamera();
    await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();
-   await page.waitForFunction(()=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.landscape;return c&&!c.focus&&c.zoom>1;});
+   await page.waitForFunction(()=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.landscape;return c&&!c.focus&&c.zoom>.6&&c.yaw>0;});
    const landscape=await camera();await page.setViewportSize({width:390,height:844});
    await page.waitForFunction(before=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.portrait;return c?.focus&&c.zoom>before.zoom&&c.x!==before.x;},landscape);
    const portrait=await camera();assert(Math.abs(portrait.zoom-1.45)<1e-6&&portrait.x===130,'Portrait applies the native focus zoom and pan');

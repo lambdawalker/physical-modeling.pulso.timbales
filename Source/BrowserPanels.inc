@@ -54,7 +54,7 @@ void browserAction(int action,float value,float other) override {
  case 6:panel.targets[panel.selected].aim.point.face=xy::Area(std::clamp(int(value),1,3));break;
  case 7:panel.strike(panel.selected,Open);flush();break;
  case 8:browserFocus=!browserFocus;panel.pose.zoom=browserFocus?1.45f:1.f;panel.pose.pan.x=browserFocus?(panel.selected?-130:130):0;break;
- case 9:panel.pose.resetView();browserFocus=false;break;
+ case 9:panel.resetView();browserFocus=false;break;
  case 10:panel.pose.vibrate=!panel.pose.vibrate;break;
  case 11:panel.pose.sticks=!panel.pose.sticks;break;
  case 12:panel.pose.yaw=value;panel.pose.pitch=std::clamp(other,.16f,1.36f);break;

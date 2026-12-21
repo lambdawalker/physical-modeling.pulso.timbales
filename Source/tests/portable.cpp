@@ -64,6 +64,14 @@ int main(int argc,char** argv) {
         assert(book.recipe(0)[execution::X]==64);
     }
     Panel panel;
+    if(argc==2){
+        Draw(output,panel,{1120,800});auto& image=output.screen;
+        std::ofstream file(argv[1],std::ios::binary);file<<"P6\n"<<image.w<<" "<<image.h<<"\n255\n";
+        for(auto rgb:image.data)for(int shift:{16,8,0})file.put(char(rgb>>shift));
+        assert(file.good());
+    }
+    // Retained camera poses keep the original fixed-coordinate picking fixture.
+    panel.pose.resetView();panel.cameraChanged();
     assert(panel.letter(' ',true)==uiStop);
     panel.letter(' ',false);
     for (Canvas view : {Canvas{840,600}, Canvas{1120,800}, Canvas{1451,861}, Canvas{2240,1600}}) {
@@ -84,12 +92,6 @@ int main(int argc,char** argv) {
             assert(text.empty() && glyph.w>0 && glyph.h>0 && glyph.advance>0);
             assert(&glyph==&label.glyphs[95+i]);
             assert(stbtt_FindGlyphIndex(&label.info,label.codes[i])>0);
-        }
-        if (argc==2 && view.w==1120) {
-            std::ofstream file(argv[1],std::ios::binary);
-            file<<"P6\n"<<image.w<<" "<<image.h<<"\n255\n";
-            for (auto rgb:image.data) for (int shift:{16,8,0}) file.put(char(rgb>>shift));
-            assert(file.good());
         }
     }
     // The negative octave has the longest note labels. Require visible

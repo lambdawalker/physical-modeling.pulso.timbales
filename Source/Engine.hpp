@@ -5,6 +5,7 @@
 #include <atomic>
 #include "Drum.hpp"
 #include "Execution.hpp"
+#include "MicGeometry.hpp"
 #include <pm/audio/event_queue.hpp>
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
@@ -76,7 +77,7 @@ class Engine {
         hit.withdraw=q[WithdrawOn];hit.withdrawAfter=q[WithdrawAfter];hit.withdrawal=q[Withdraw];
         double r=0;
         if(q[Action]){drums[d].choke();visual=Choke;}else r=drums[d].strike(hit);
-        studio.emit(d,pm::acoustic::drum(d?17.78:16.51,16,hit.point.face,hit.point.x/127.,hit.point.y/127.,d?18:-18));
+        studio.emit(d,microphones::source(int(patch[Body]),d,hit.point.face,hit.point.x/127.,hit.point.y/127.));
         hits[d]=float(((++serial&63)<<18)|(unsigned(r*255)<<10)|(value<<3)|visual);
     }
     void strike(int d,int stroke,int value,contact::Location point={}) {
@@ -137,7 +138,7 @@ class Engine {
     }
 public:
     pm::dsp::studio::Rack<2> studio{.91,1.02,.78};
-    Engine(){studio.options.instrumentOwned=true;}
+    Engine(){studio.options.instrumentOwned=true;microphones::defaults(studio);}
     pm::engines::strike::StickInput input;
     pm::audio::EventQueue<execution::Audition,16> drafts;
     Patch patch=defaults;

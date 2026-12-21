@@ -4,6 +4,7 @@
 #include "Scene.hpp"
 #include "Controls.hpp"
 #include "Execution.hpp"
+#include "MicGeometry.hpp"
 #include <pm/ui/execution_editor.hpp>
 #include <chrono>
 #include <cctype>
@@ -94,7 +95,7 @@ class Panel:public pm::ui::PairPiano {
             pose.strike[d]=decode(pose.hits[d].age<.42f?t.last:xy::Location{});
         }
         auto m=studioPanel.pair();
-        studioPanel.place(pose,0,m.angle,m.distance,int(m.type),{35,8,18},1./17,.68);
+        microphones::place(pose,studioPanel.values,studioPanel.options,int(values[Body]),m.angle,m.distance,int(m.type));
         scene.update(pose);dirty=true;
     }
 public:
@@ -251,7 +252,22 @@ public:
         }
         rebuild();
     }
-    Panel() {studioPanel.options.instrumentOwned=true;updatePose();}
+    void resetView(){
+        pose.resetView();art::Mesh mesh;mesh.build(pose);
+        float left=0,right=0,bottom=0,top=0;
+        auto bound=[&](auto v){left=std::min(left,v.x);right=std::max(right,v.x);bottom=std::min(bottom,v.y);top=std::max(top,v.y);};
+        for(size_t i=0;i<mesh.triangles.size();i++)if(mesh.ids[i/3]>=0)bound(mesh.triangles[i]);
+        mesh.offset={};
+        for(const auto& mic:pose.pickup)if(mic.active){
+            for(float along:{-.11f,.46f})for(float x:{-.11f,.11f})for(float y:{-.11f,.11f})for(float z:{-.11f,.11f})
+                bound(mesh.point(mic.position+mic.axis*along+pulso::art::Vec3{x,y,z},0));
+        }
+        const float fit=std::min({1.f,(viewport.w-20)/std::max(1.f,right-left),(viewport.h-20)/std::max(1.f,top-bottom)});
+        pose.zoom=std::clamp(fit,.6f,1.f);
+        pose.pan={-pose.zoom*(left+right)*.5f,-pose.zoom*(bottom+top)*.5f};
+        rebuild();
+    }
+    Panel() {studioPanel.options.instrumentOwned=true;microphones::defaults(studioPanel.values);updatePose();resetView();}
     bool animate(Clock::time_point now) {
         if (!pose.threeD) return false;
         bool moved=false;
@@ -447,7 +463,7 @@ public:
             case 2: pose.vibrate=!pose.vibrate; break;
             case 3: pose.zoom=std::max(.6f,pose.zoom-.1f); break;
             case 4: pose.zoom=std::min(1.8f,pose.zoom+.1f); break;
-            case 5: pose.resetView(); break;
+            case 5: resetView(); break;
             }
             hover=-1;
             rebuild();
