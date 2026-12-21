@@ -81,7 +81,7 @@ The standalone application uses Common's `LocalExecution` storage. It imports th
 
 Chispa has no native step sequencer, so it exposes no synthetic Steps panel. Surface MIDI export records the local audition and scene strokes; recording host MIDI remains the host's workflow. Internal fields, meters, key storage and retired controls remain outside ordinary controls and search. Search matches current/all-timbale names and categories, with owner labels for all-slot matches.
 
-Common presentation, physical contact helpers and CI are pinned to `4390eebece56716c67ee5d483d27a2f88ceee79c` ([Common #31](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/31)). This is a development dependency pin; no release is implied.
+Common presentation, physical contact helpers and CI are pinned to `c633502c4ff2c4ab8589405c3c9d5497c121dadd` ([Common #31](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/31)). This is a development dependency pin; no release is implied.
 
 ## Verification
 
