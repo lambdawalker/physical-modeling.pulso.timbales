@@ -41,7 +41,7 @@ jobs:
 
   packages:
     needs: dependencies
-    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@8a7f6a0113ddd5415b9f0331d256c97a9f90d623
+    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@341b4b5844a52c42b4590627be27cdd6e5003b87
     with:
       product: Chispa
       slug: chispa
