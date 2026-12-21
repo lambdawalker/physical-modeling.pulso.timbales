@@ -36,6 +36,10 @@ static void transactions(){
  assert(d.part==0&&d.profile==0&&b.route(44).index==0);
  auto original=b.recipe(0);d.edit(ex::X,12);d.edit(ex::Y,12);assert(pm::play::Profile::radius(int(d.recipe[ex::X]),int(d.recipe[ex::Y]))<=1);
  assert(b.recipe(0)[ex::X]==original[ex::X]);
+ for(int preset=0;preset<6;preset++){
+  p.load(preset,[&](int id,float value){assert(id>=count||!retired(id));p.feedback(id,value);});
+  for(int f=0;f<ex::Fields;f++)assert(b.recipe(0)[f]==original[f]);
+ }
  d.load(b,36,0);d.edit(ex::Angle,44);d.assign(b,1,0);assert(d.recipe[ex::Angle]==44);
  int writes=0;auto put=[&](int i,float v){writes++;p.feedback(i,v);};
  assert(d.save(b,put)&&writes>0);assert(p.book().recipe(0)[ex::Angle]==44&&p.book().route(36).part==1);

@@ -174,7 +174,8 @@ void editor() {
             p.down(x(pm::ui::profileName.cx()),y(pm::ui::profileName.cy()),false,write);
             assert(p.picking);
             p.down(x(kit(k).cx()),y(kit(k).cy()),false,write);
-            assert(p.values==presets[presetOrder[k]] && !p.picking);
+            assert(!p.picking);
+            for(int i=0;i<count;i++)assert(p.values[i]==(retired(i)?defaults[i]:presets[presetOrder[k]][i]));
             for (int d=0;d<2;++d) {
                 auto drum=p.pose.drums[d];
                 int u=stageX+int(drum.x),v=stageY-int(drum.y);

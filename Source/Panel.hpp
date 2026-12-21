@@ -226,8 +226,8 @@ public:
         dirty=true;
     }
     template<class Write>void load(int id,Write write){
-        for(int i=0;i<count;++i)write(i,presets[id][i]);
-        for(int i=depthStart;i<Depths::route;++i)write(i,0);
+        for(int i=0;i<count;++i)if(!retired(i))write(i,presets[id][i]);
+        for(int i=depthStart;i<Depths::route;++i)if(retainedDepth(Depths::source(i)))write(i,0);
         preset=id;
     }
     art::Pose pose;
@@ -301,8 +301,9 @@ public:
             }
             // Salsa and Large share a shell pair. Recognize the complete patch
             // on host recall, then retain its name through individual edits.
-            if(values==presets[5])preset=5;
-            else if(values==presets[3])preset=3;
+            auto matches=[&](int p){for(int j=0;j<count;j++)if(!retired(j)&&values[j]!=presets[p][j])return false;return true;};
+            if(matches(5))preset=5;
+            else if(matches(3))preset=3;
         } else {
             Flash& f=flashes[i-count];
             if (f.data==unsigned(v)) return;
