@@ -184,7 +184,7 @@ int main(int argc,char** argv) {
             }
             }
             if(p.keyEditor.audition){p.keyEditor.audition=false;auto& d=p.keyEditor.draft;audio->engine.drafts.push({d.part,112,d.recipe});}
-            if(p.sendTouch){audio->engine.input.auditions.push(p.pending);p.sendTouch=false;}
+            if(p.sendTouch){if(p.pending.velocity)audio->engine.drafts.push(p.preview());else audio->engine.input.auditions.push(p.pending);p.sendTouch=false;}
         }
         for(int i=0;i<4;++i)p.feedback(pointMeter+i,audio->points[i].load());
         for (unsigned i=0; i<2; ++i) p.feedback(count+i,audio->hits[i].load());

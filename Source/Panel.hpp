@@ -111,6 +111,15 @@ public:
     static constexpr int entry=total;
     bool surfaceMode=false,sendTouch=false;
     xy::Touch pending{};
+    struct Workshop {double spreadX=0,spreadY=0,rotation=0;int shape=0;};
+    Workshop workshop[maxSlots];
+    execution::Audition preview()const{
+        const auto& t=pending;auto q=book().recipe(t.art,t.part);const auto& area=workshop[t.part];
+        q.set(execution::Face,t.aim.point.face-1);q.set(execution::X,t.aim.point.x);q.set(execution::Y,t.aim.point.y);
+        q.set(execution::XVar,area.spreadX);q.set(execution::YVar,area.spreadY);
+        q.set(execution::Rotation,area.rotation);q.set(execution::Shape,area.shape);q.project();
+        return {t.part,t.velocity,q};
+    }
     xy::Location picked{};
     pm::ui::HandTake take;
     void record(){

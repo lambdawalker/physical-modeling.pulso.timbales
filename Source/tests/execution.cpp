@@ -15,6 +15,51 @@ static Audio render(ex::Recipe recipe,int velocity=110,int block=127,int sampleR
  return out;
 }
 static double distance(const Audio& a,const Audio& b){double sum=0;for(size_t n=0;n<a.size();n++){double d=a[n]-b[n];sum+=d*d;}return sum;}
+static void surfaces(){
+ Panel panel;
+ using pm::execution::SurfaceShape;
+ for(int body=0;body<int(std::size(pairs));body++){
+  panel.feedback(Body,body);
+  auto book=panel.book();
+  for(int part=0;part<2;part++){
+   assert(book.surface(part,0).shape==SurfaceShape::disk);
+   assert(book.surface(part,2).shape==SurfaceShape::rectangle);
+   auto rim=book.surface(part,1);
+   assert(rim.shape==SurfaceShape::annulus);
+   const double radius=panel.pose.drums[part].radius/132.;
+   assert(std::abs(rim.innerRadius-(radius-.038)/(radius+.048))<1e-7);
+   pm::ui::SurfaceMap map{rim};
+   assert(std::abs(map.forward(0,0).y-1)<1e-12);
+   assert(std::abs(map.forward(0,1).y-(.5+.5*rim.innerRadius))<1e-12);
+   // The annulus follows Art's world X/-Z chart, including the wrap seam.
+   for(double u:{0.,.125,.25,.5,.75,.875}){
+    auto point=map.forward(u,.5);
+    const double angle=pm::ui::SurfaceMap::tau*(.75-u);
+    const double r=.25*(rim.innerRadius+1);
+    assert(std::abs(point.x-(.5+r*std::cos(angle)))<1e-12);
+    assert(std::abs(point.y-(.5-r*std::sin(angle)))<1e-12);
+    auto back=map.inverse(point.x,point.y);
+    assert(std::abs(back.x-u)<1e-12&&std::abs(back.y-.5)<1e-12);
+   }
+  }
+ }
+ panel.keyEditor.choose(40,0);panel.keyEditor.ensure(panel.book());
+ auto recipe=panel.keyEditor.draft.recipe;
+ assert(recipe[ex::Face]==2&&recipe[ex::Shape]==1);
+ panel.keyEditor.physicalShape=false;
+ panel.keyEditor.surfaceMap(panel.book());
+ panel.keyEditor.physicalShape=true;
+ for(int f=0;f<ex::Fields;f++)assert(panel.keyEditor.draft.recipe[f]==recipe[f]);
+ // The main audition map and 3D taps share a local area, not a saved profile.
+ panel.keyEditor.cancel();
+ auto original=panel.book().recipe(Open);
+ panel.workshop[0]={23,45,61,1};panel.targets[0].aim.point={xy::shell,31,92};panel.strike(0,Open);
+ auto audition=panel.preview();
+ assert(audition.part==0&&audition.recipe[ex::Face]==2&&audition.recipe[ex::X]==31&&audition.recipe[ex::Y]==92);
+ assert(audition.recipe[ex::XVar]==23&&audition.recipe[ex::YVar]==45&&audition.recipe[ex::Rotation]==61&&audition.recipe[ex::Shape]==1);
+ for(int f=0;f<ex::Fields;f++)assert(panel.book().recipe(Open)[f]==original[f]);
+ assert(panel.workshop[1].spreadX==0&&distance(render(audition.recipe),render(original))>1e-6);
+}
 static void retiredControllers(){
  auto run=[](bool legacy){
   Engine e;auto q=ex::preset(Open);
@@ -86,4 +131,4 @@ static void physics(){
  // Surface transfer is continuous across a small head displacement.
  auto a=q,b=q;a.set(ex::Y,19);b.set(ex::Y,20);assert(distance(render(a),render(b))<distance(render(a),render(ex::preset(Cascara))));
 }
-int main(){transactions();physics();retiredControllers();std::printf("Canonical Chispa: draft isolation, copies/layouts, migration, storage, contact, grip and deterministic rendering passed.\n");}
+int main(){surfaces();transactions();physics();retiredControllers();std::printf("Canonical Chispa: surface geometry, draft isolation, copies/layouts, migration, storage, contact, grip and deterministic rendering passed.\n");}
