@@ -111,6 +111,21 @@ struct Book:pm::play::Book {
  const float* extra;
  const float* physical;
  pm::execution::Schema schema(int=0)const{return {specs,Fields,groups,5,{X,Y,XVar,YVar,Rotation,Shape,Face},Action,"A strike is surface, stick motion and hand pressure. Shared profiles affect every assigned key."};}
+ pm::execution::Surface surface(int part,int face)const{
+  using pm::execution::SurfaceShape;
+  pm::execution::Surface result;
+  if(face==0)result.shape=SurfaceShape::disk;
+  if(face==1){
+   const int body=physical?std::clamp(int(physical[Body]),0,int(std::size(pairs))-1):int(defaults[Body]);
+   const double radius=pairs[body].diameter[std::clamp(part,0,1)]/15.;
+   result.shape=SurfaceShape::annulus;
+   result.innerRadius=(radius-.038)/(radius+.048);
+   result.radialDirection=-1; // High Y reaches the rolled lip beside the head.
+   // Art wraps rim angle as 2*pi*(.75-X). The map is world X / -Z.
+   result.angleOffset=1.5707963267948966;
+  }
+  return result;
+ }
  std::string partName(int part)const{return parts[std::clamp(part,0,1)];}
  int profileCount()const{return 16;}int layoutCount()const{return 13;}
  pm::execution::Preview preview(const Recipe& q)const{

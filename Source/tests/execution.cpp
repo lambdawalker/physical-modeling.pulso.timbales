@@ -15,6 +15,98 @@ static Audio render(ex::Recipe recipe,int velocity=110,int block=127,int sampleR
  return out;
 }
 static double distance(const Audio& a,const Audio& b){double sum=0;for(size_t n=0;n<a.size();n++){double d=a[n]-b[n];sum+=d*d;}return sum;}
+static void microphonesTest(){
+ namespace fx=pm::dsp::studio;namespace a=pm::acoustic;
+ Engine engine;Panel panel;
+ assert(fx::Recording{}.slot[0][fx::elA]==0);
+ assert(engine.studio.slot[0][fx::elA]==65&&panel.studioPanel.values.slot[0][fx::elA]==65);
+ assert(panel.studioPanel.options.enabled(pm::model::sources));
+ assert(panel.pose.pickup[0].position.y>panel.pose.drums[0].depth/232.+microphones::originY);
+ {
+  art::Mesh mesh;mesh.build(panel.pose);mesh.offset={};auto& mic=panel.pose.pickup[0];
+  for(float along:{-.11f,.46f})for(float x:{-.11f,.11f})for(float y:{-.11f,.11f})for(float z:{-.11f,.11f}){
+   auto v=mesh.point(mic.position+mic.axis*along+pulso::art::Vec3{x,y,z},0);
+   assert(std::abs(v.x+panel.pose.pan.x)<viewport.w*.5&&std::abs(v.y+panel.pose.pan.y)<viewport.h*.5);
+  }
+  panel.pose.zoom=1.2f;panel.pose.pan={14,29};panel.feedback(Body,Mini);
+  assert(panel.pose.zoom==1.2f&&panel.pose.pan.x==14&&panel.pose.pan.y==29);
+ }
+ const int el=int(fx::count)+int(fx::globalCount)+int(fx::elA);
+ engine.studio.set(el,0);panel.studioPanel.values.set(el,0);panel.cameraChanged();engine.activate();
+ assert(engine.studio.slot[0][fx::elA]==0&&panel.studioPanel.values.slot[0][fx::elA]==0);
+ assert(std::abs(panel.pose.pickup[0].position.y-microphones::originY)<1e-6);
+ for(int body=0;body<int(std::size(pairs));body++){
+  panel.feedback(Body,body);microphones::Geometry geometry(body);
+  const auto left=microphones::source(body,0,1,.5,.5),right=microphones::source(body,1,1,.5,.5);
+  assert(left.half==right.half&&left.half==geometry.half);
+  for(int d=0;d<2;d++){
+   assert(std::abs(panel.pose.drums[d].radius/132.*microphones::radialCm-geometry.radius[d])<1e-5);
+   assert(std::abs(panel.pose.drums[d].depth/116.*microphones::verticalCm-geometry.height)<1e-5);
+  }
+  for(float az:{-140.f,0.f,75.f})for(float elevation:{-90.f,0.f,65.f,90.f})for(float cm:{4.f,24.f,120.f}){
+   auto& recording=panel.studioPanel.values;
+   recording.set(fx::distance,cm);
+   for(int j=0;j<2;j++){
+    auto& s=recording.slot[0];s[j?fx::polarB:fx::polarA]=a::cardioid;s[j?fx::azB:fx::azA]=az;s[j?fx::elB:fx::elA]=elevation;s[fx::cmB]=cm;
+   }
+   panel.cameraChanged();
+   for(int j=0;j<2;j++){
+    auto p=recording.place(0,j);a::Capsule capsule(p,j?recording.slot[0][fx::angleB]:recording.get(fx::angle));
+    auto expected=capsule.radial*(capsule.surface(left.half)+cm);auto visual=panel.pose.pickup[j].position;
+    assert(std::abs(visual.x*microphones::radialCm-expected.x)<3e-5);
+    assert(std::abs((visual.y-microphones::originY)*microphones::verticalCm-expected.y)<3e-5);
+    assert(std::abs(visual.z*microphones::radialCm-expected.z)<3e-5);
+   }
+  }
+ }
+ auto audio=[](float elevation){Engine e;e.studio.options.setup(pm::model::steel,0);e.studio.slot[0][fx::elA]=elevation;Audio out(2048);float* pair[]={out.data(),out.data()+1024};Event event{0,3,{0x90,36,110}};e.render(pair,1024,&event,1,48000);return out;};
+ assert(distance(audio(65),audio(0))>1e-6);
+}
+static void surfaces(){
+ Panel panel;
+ using pm::execution::SurfaceShape;
+ for(int body=0;body<int(std::size(pairs));body++){
+  panel.feedback(Body,body);
+  auto book=panel.book();
+  for(int part=0;part<2;part++){
+   assert(book.surface(part,0).shape==SurfaceShape::disk);
+   assert(book.surface(part,2).shape==SurfaceShape::rectangle);
+   auto rim=book.surface(part,1);
+   assert(rim.shape==SurfaceShape::annulus);
+   const double radius=panel.pose.drums[part].radius/132.;
+   assert(std::abs(rim.innerRadius-(radius-.038)/(radius+.048))<1e-7);
+   pm::ui::SurfaceMap map{rim};
+   assert(std::abs(map.forward(0,0).y-1)<1e-12);
+   assert(std::abs(map.forward(0,1).y-(.5+.5*rim.innerRadius))<1e-12);
+   // The annulus follows Art's world X/-Z chart, including the wrap seam.
+   for(double u:{0.,.125,.25,.5,.75,.875}){
+    auto point=map.forward(u,.5);
+    const double angle=pm::ui::SurfaceMap::tau*(.75-u);
+    const double r=.25*(rim.innerRadius+1);
+    assert(std::abs(point.x-(.5+r*std::cos(angle)))<1e-12);
+    assert(std::abs(point.y-(.5-r*std::sin(angle)))<1e-12);
+    auto back=map.inverse(point.x,point.y);
+    assert(std::abs(back.x-u)<1e-12&&std::abs(back.y-.5)<1e-12);
+   }
+  }
+ }
+ panel.keyEditor.choose(40,0);panel.keyEditor.ensure(panel.book());
+ auto recipe=panel.keyEditor.draft.recipe;
+ assert(recipe[ex::Face]==2&&recipe[ex::Shape]==1);
+ panel.keyEditor.physicalShape=false;
+ panel.keyEditor.surfaceMap(panel.book());
+ panel.keyEditor.physicalShape=true;
+ for(int f=0;f<ex::Fields;f++)assert(panel.keyEditor.draft.recipe[f]==recipe[f]);
+ // The main audition map and 3D taps share a local area, not a saved profile.
+ panel.keyEditor.cancel();
+ auto original=panel.book().recipe(Open);
+ panel.workshop[0]={23,45,61,1};panel.targets[0].aim.point={xy::shell,31,92};panel.strike(0,Open);
+ auto audition=panel.preview();
+ assert(audition.part==0&&audition.recipe[ex::Face]==2&&audition.recipe[ex::X]==31&&audition.recipe[ex::Y]==92);
+ assert(audition.recipe[ex::XVar]==23&&audition.recipe[ex::YVar]==45&&audition.recipe[ex::Rotation]==61&&audition.recipe[ex::Shape]==1);
+ for(int f=0;f<ex::Fields;f++)assert(panel.book().recipe(Open)[f]==original[f]);
+ assert(panel.workshop[1].spreadX==0&&distance(render(audition.recipe),render(original))>1e-6);
+}
 static void retiredControllers(){
  auto run=[](bool legacy){
   Engine e;auto q=ex::preset(Open);
@@ -86,4 +178,4 @@ static void physics(){
  // Surface transfer is continuous across a small head displacement.
  auto a=q,b=q;a.set(ex::Y,19);b.set(ex::Y,20);assert(distance(render(a),render(b))<distance(render(a),render(ex::preset(Cascara))));
 }
-int main(){transactions();physics();retiredControllers();std::printf("Canonical Chispa: draft isolation, copies/layouts, migration, storage, contact, grip and deterministic rendering passed.\n");}
+int main(){microphonesTest();surfaces();transactions();physics();retiredControllers();std::printf("Canonical Chispa: microphone/surface geometry, draft isolation, copies/layouts, migration, storage, contact, grip and deterministic rendering passed.\n");}

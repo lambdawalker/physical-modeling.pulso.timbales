@@ -30,8 +30,10 @@ class Editor final : public UI {
         if (panel.drag<0) finish();
     }
     bool flush(){
-        if(panel.keyEditor.audition){panel.keyEditor.audition=false;auto& d=panel.keyEditor.draft;std::ostringstream out;out<<d.part<<" "<<112;for(double v:d.recipe.v)out<<" "<<v;setState("executionPreview",out.str().c_str());return true;}
+        auto audition=[&](const execution::Audition& d){std::ostringstream out;out<<d.part<<" "<<d.velocity;for(double v:d.recipe.v)out<<" "<<v;setState("executionPreview",out.str().c_str());};
+        if(panel.keyEditor.audition){panel.keyEditor.audition=false;auto& d=panel.keyEditor.draft;audition({d.part,112,d.recipe});return true;}
         if(!panel.sendTouch)return false;
+        if(panel.pending.velocity){audition(panel.preview());panel.sendTouch=false;return true;}
         char value[64];panel.pending.encode(value);
         setState("surfaceStrike",value);panel.sendTouch=false;return true;
     }

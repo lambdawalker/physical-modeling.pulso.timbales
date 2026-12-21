@@ -8,6 +8,16 @@ using namespace chispa;
 
 // Run the SDL and portable VST3 painter without a GPU, display or audio device.
 int main(int argc,char** argv) {
+    for(unsigned background:{0u,0xffffffu,0x152329u,0x2a786fu}){
+        assert(pm::ui::compositeRGB(0,background)==background);
+        assert(pm::ui::compositeRGB(0xff123456,background)==0x123456);
+        const auto layer=pm::ui::blendPattern(0,0xffff0000),overlap=pm::ui::blendPattern(layer,0xff00ff00);
+        assert((layer>>24)==48&&(overlap>>24)>48&&(overlap>>24)<255);
+        for(auto pixel:{layer,overlap})for(unsigned k=0;k<24;k+=8){
+            unsigned expected=((pixel>>k)&255)+(((background>>k)&255)*(255-(pixel>>24))+127)/255;
+            assert(((pm::ui::compositeRGB(pixel,background)>>k)&255)==expected);
+        }
+    }
     Portable output;
     {
         Panel editor;
@@ -27,12 +37,20 @@ int main(int argc,char** argv) {
         assert(guide.visible&&guide.part==0);
         int x=guide.anchorX,y=guide.anchorY;
         assert(editor.down(x,y,false,write)<0);
+        assert(editor.keyEditor.audition&&!editor.sendTouch);
+        editor.keyEditor.audition=false; // The native host consumes one audition on mouse-down.
         editor.move(x+16,y,write);
         assert(editor.up(x+16,y)<0&&editor.keyEditor.open());
+        assert(!editor.keyEditor.audition&&!editor.sendTouch); // Dragging does not repeat a strike.
         assert(editor.keyEditor.draft.recipe[execution::X]>64);
         assert(book.recipe(0)[execution::X]==64);
         Draw(output,editor,{1344,960});
         assert(guide.visible&&std::abs(guide.anchorX-x-16)<3);
+        assert(editor.down(guide.anchorX,guide.anchorY,true,write)<0&&editor.keyEditor.audition);
+        assert(editor.up(guide.anchorX,guide.anchorY)<0&&!editor.sendTouch);
+        editor.keyEditor.audition=false;
+        assert(editor.down(viewport.x+2,viewport.y+2,false,write)<0);
+        assert(editor.up(viewport.x+2,viewport.y+2)<0&&!editor.keyEditor.audition);
         auto draft=editor.keyEditor.draft.recipe;
         auto zoom=editor.pose.zoom;
         assert(editor.scroll(x,y,1)&&editor.pose.zoom>zoom);
@@ -41,10 +59,19 @@ int main(int argc,char** argv) {
         assert(editor.studioPanel.move(editor.pose,x+30,y+10,write));
         assert(editor.pose.yaw!=yaw);
         assert(editor.studioPanel.mouse(editor.micStrip(),editor.stripVisible(),true,x+30,y+10,false,true,false,false,write));
+        assert(!editor.keyEditor.audition&&!editor.sendTouch);
         for(int f=0;f<execution::Fields;f++)assert(editor.keyEditor.draft.recipe[f]==draft[f]);
         assert(book.recipe(0)[execution::X]==64);
     }
     Panel panel;
+    if(argc==2){
+        Draw(output,panel,{1120,800});auto& image=output.screen;
+        std::ofstream file(argv[1],std::ios::binary);file<<"P6\n"<<image.w<<" "<<image.h<<"\n255\n";
+        for(auto rgb:image.data)for(int shift:{16,8,0})file.put(char(rgb>>shift));
+        assert(file.good());
+    }
+    // Retained camera poses keep the original fixed-coordinate picking fixture.
+    panel.pose.resetView();panel.cameraChanged();
     assert(panel.letter(' ',true)==uiStop);
     panel.letter(' ',false);
     for (Canvas view : {Canvas{840,600}, Canvas{1120,800}, Canvas{1451,861}, Canvas{2240,1600}}) {
@@ -65,12 +92,6 @@ int main(int argc,char** argv) {
             assert(text.empty() && glyph.w>0 && glyph.h>0 && glyph.advance>0);
             assert(&glyph==&label.glyphs[95+i]);
             assert(stbtt_FindGlyphIndex(&label.info,label.codes[i])>0);
-        }
-        if (argc==2 && view.w==1120) {
-            std::ofstream file(argv[1],std::ios::binary);
-            file<<"P6\n"<<image.w<<" "<<image.h<<"\n255\n";
-            for (auto rgb:image.data) for (int shift:{16,8,0}) file.put(char(rgb>>shift));
-            assert(file.good());
         }
     }
     // The negative octave has the longest note labels. Require visible
