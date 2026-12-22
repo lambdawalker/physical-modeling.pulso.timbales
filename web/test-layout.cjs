@@ -123,9 +123,13 @@ try{
   await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');await page.selectOption('#view','html');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');assert.deepEqual(await state(),saved);
   if(viewport.width===1360){
    await page.getByRole('button',{name:'Reset camera',exact:true}).click();
+   // Camera storage is debounced. Wait for this reset, then both subsequent
+   // commands; a previous positive-yaw snapshot can also satisfy the old gate.
+   await page.waitForFunction(()=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.landscape;return c&&!c.focus&&Math.abs(c.yaw+.09)<1e-6&&Math.abs(c.pitch-.53)<1e-6&&Number.isFinite(c.x)&&Number.isFinite(c.y);});
+   const resetCamera=await camera(); // Native reset fits the kit and can use nonzero pan.
    await showCamera();
    await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();
-   await page.waitForFunction(()=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.landscape;return c&&!c.focus&&c.zoom>.6&&c.yaw>0;});
+   await page.waitForFunction(before=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.landscape;return c&&!c.focus&&c.zoom>before.zoom&&c.yaw>before.yaw;},resetCamera);
    const landscape=await camera();await page.setViewportSize({width:390,height:844});
    await page.waitForFunction(before=>{const c=JSON.parse(localStorage.getItem('chispa-camera-v1'))?.portrait;return c?.focus&&c.zoom>before.zoom&&c.x!==before.x;},landscape);
    const portrait=await camera();assert(Math.abs(portrait.zoom-1.45)<1e-6&&portrait.x===130,'Portrait applies the native focus zoom and pan');

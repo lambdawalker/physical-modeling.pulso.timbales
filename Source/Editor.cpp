@@ -8,6 +8,15 @@
 #include "execution-editor.hpp"
 #endif
 
+#ifndef PULSO_BROWSER_UI
+#include <pm/ui/native_workspace.hpp>
+#ifdef CHISPA_PORTABLE_UI
+#include <pm/ui/native_software.inc>
+#else
+#include <pm/ui/native_cairo.hpp>
+#endif
+#endif
+
 START_NAMESPACE_DISTRHO
 using namespace chispa;
 class Editor final : public UI {
@@ -15,6 +24,25 @@ class Editor final : public UI {
     Clock::time_point next{};
     int editing=-1;
     Canvas view() const { return {int(getWidth()),int(getHeight())}; }
+#ifndef PULSO_BROWSER_UI
+    pm::ui::NativeWorkspace native{{650,66,470,444},{16,84,628,42},{16,128,628,382},638,42,false};
+#ifdef CHISPA_PORTABLE_UI
+    pm::ui::NativeSoftwareBrush nativeOutput;
+#endif
+    void syncNative(){
+        native.setView(view(),panel.stripVisible()&&!panel.studioPanel.open&&!panel.surfaceMode);
+    }
+    void refreshNative(){
+        native.catalog.clear();
+        for(int i:physicalControls){
+            auto k=displaySpec(i);const int v=i<mapStart?depthId(i):-1;
+            const char* group=i<4?"Hembra Body Mix":i<8?"Macho Body Mix":i>=execution::materialStart?"Stick Material":"Body Mix";
+            pm::ui::NativeControl c{i,v,i<Body?controller(panel.routes,i):-1,v>=0?panel.depthCC(v):-1,k.name,group,{},panel.get(i),k.lo,k.hi,k.initial,v>=0?panel.get(v):0,units(i)};
+            c.assignable=i<Body;native.add(std::move(c));
+        }
+        native.filter();
+    }
+#endif
     void finish() {
         if (editing>=0) editParameter(editing,false);
         editing=-1;
@@ -27,6 +55,9 @@ class Editor final : public UI {
         }
         panel.feedback(i,v);
         setParameterValue(i,v);
+#ifndef PULSO_BROWSER_UI
+        if(native.dragActive())return;
+#endif
         if (panel.drag<0) finish();
     }
     bool flush(){
@@ -72,10 +103,19 @@ class Editor final : public UI {
         panel.feedback(i,v);
     }
     void uiFocus(bool focus,CrossingMode) override {
+#ifndef PULSO_BROWSER_UI
+        if(!focus){finish();native.blur();}
+#endif
         if(!focus){endStudio();panel.studioPanel.blur();}
         if (!focus) { finish(); panel.blur(); }
     }
     bool onKeyboard(const KeyboardEvent& e) override {
+#ifndef PULSO_BROWSER_UI
+        syncNative();
+        const bool find=(e.mod&(kModifierControl|kModifierSuper))&&(e.key=='f'||e.key=='F');
+        const bool modified=e.mod&(kModifierControl|kModifierAlt|kModifierSuper);
+        if(native.routeKey(e.key,e.press,modified,find,panel.input)){repaint();return true;}
+#endif
         if(e.press&&!panel.input.active()&&panel.stripVisible()&&
            !(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))&&
            panel.studioPanel.key(panel.pose,panel.pose.threeD,e.key==kKeyHome,
@@ -94,7 +134,19 @@ class Editor final : public UI {
     }
     bool onMouse(const MouseEvent& e) override {
         pm::ui::DialModifiers modifiers(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierShift));
+#ifndef PULSO_BROWSER_UI
+        syncNative();
+        const int px=e.pos.getX(),py=e.pos.getY();
+        if(!e.press&&(native.dragActive()||native.state.handle!=pm::ui::WorkspaceInteraction::Handle::None)){finish();native.release();repaint();return true;}
+        if(e.press){refreshNative();
+            if(native.press(px,py,e.button==kMouseButtonRight,panel.input,[this](int id,float v){write(id,v);},[this](bool all){(void)all;})){if(native.pressedControl>=0&&native.pressedControl<8){panel.selected=native.pressedControl/4;panel.cameraChanged();}repaint();return true;}
+            native.capture(px,py);
+        }
+        const auto [x,y]=native.point(px,py,true);
+        if(!e.press)native.release();
+#else
         int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
+#endif
         if(panel.studioPanel.mouse(panel.micStrip(),panel.stripVisible(),panel.pose.threeD,x,y,e.press,
                            e.button==kMouseButtonMiddle,e.mod&kModifierShift,e.mod&kModifierControl,
                            [this](int i,float v){writeStudio(i,v);})){
@@ -110,16 +162,33 @@ class Editor final : public UI {
         return true;
     }
     bool onMotion(const MotionEvent& e) override {
+#ifndef PULSO_BROWSER_UI
+        syncNative();
+        const int px=e.pos.getX(),py=e.pos.getY();
+        if(native.focusedPointer(px,py))repaint();
+        if(native.move(px,py,[this](int id,float v){write(id,v);})){repaint();return true;}
+        const auto [x,y]=native.point(px,py,true);
+#else
         int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
+#endif
         if(panel.studioPanel.move(panel.pose,x,y,[this](int i,float v){writeStudio(i,v);})){
             panel.cameraChanged();repaint();return true;
         }
-        panel.move(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
+        panel.move(x,y,
                    [this](int i,float v){write(i,v);});
         flush();return panel.padControl.drag>=0 || panel.drag!=-1 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
-        bool handled=panel.scroll(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
+#ifndef PULSO_BROWSER_UI
+        syncNative();
+        const int px=e.pos.getX(),py=e.pos.getY();
+        refreshNative();
+        if(native.scroll(px,py,e.delta.getY()?e.delta.getY():e.delta.getX(),e.mod&kModifierControl,e.mod&kModifierShift,[this](int id,float v){write(id,v);})){repaint();return true;}
+        const auto [x,y]=native.point(px,py);
+#else
+        int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
+#endif
+        bool handled=panel.scroll(x,y,
                            e.delta.getY()+e.delta.getX(),e.mod&kModifierControl,e.mod&kModifierShift);
         if(handled)repaint();
         return handled;
@@ -134,22 +203,42 @@ class Editor final : public UI {
     void onDisplay() override {
         auto v=view();
         if (v.w<2 || v.h<2) return;
+#ifndef PULSO_BROWSER_UI
+        syncNative();refreshNative();
+        Draw(output,panel,native.visible?native.rasterView<Canvas>():v,DISTRHO_PLUGIN_NUM_OUTPUTS==6);
+        if(native.visible)nativeOutput.compose(native,output,panel.input);
+#else
         Draw(output,panel,v,DISTRHO_PLUGIN_NUM_OUTPUTS==6);
+#endif
         glClearColor(17.f/255,22.f/255,25.f/255,1);
         glClear(GL_COLOR_BUFFER_BIT);
         glDisable(GL_BLEND);
         glMatrixMode(GL_PROJECTION); glLoadIdentity();
         glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+#ifndef PULSO_BROWSER_UI
+        glRasterPos2f(native.visible?-1.f:-1.f+2.f*v.x()/v.w,native.visible?1.f:1.f-2.f*v.y()/v.h);
+#else
         glRasterPos2f(-1.f+2.f*v.x()/v.w,1.f-2.f*v.y()/v.h);
+#endif
         glPixelZoom(1,-1);
+#ifndef PULSO_BROWSER_UI
+        auto& screen=native.visible?nativeOutput.screen:output.screen;
+#else
         auto& screen=output.screen;
+#endif
         glDrawPixels(screen.w,screen.h,0x80E1 /* BGRA */,GL_UNSIGNED_BYTE,screen.data.data());
         glPixelZoom(1,1);
         next=Clock::now()+std::chrono::milliseconds(33);
     }
 #else
     void onCairoDisplay(const CairoGraphicsContext& context) override {
-        if (view().scale()>0) Draw(context.handle,panel,view(),DISTRHO_PLUGIN_NUM_OUTPUTS==6);
+        if(view().scale()<=0)return;
+#ifndef PULSO_BROWSER_UI
+        syncNative();refreshNative();
+        pm::ui::paintNativeCairo(context.handle,native,panel.input,[this](cairo_t* c,Canvas canvas){Draw(c,panel,canvas,DISTRHO_PLUGIN_NUM_OUTPUTS==6);});
+#else
+        Draw(context.handle,panel,view(),DISTRHO_PLUGIN_NUM_OUTPUTS==6);
+#endif
         next=Clock::now()+std::chrono::milliseconds(33);
     }
 #endif
@@ -160,8 +249,15 @@ public:
 #endif
     Editor():UI(Canvas::width,Canvas::height) {
         panel.studioPanel.options.multi=DISTRHO_PLUGIN_NUM_OUTPUTS>2;
+#ifndef PULSO_BROWSER_UI
+        panel.nativeWorkspace=true;
+#endif
         static_assert(DISTRHO_UI_DEFAULT_WIDTH==Canvas::width && DISTRHO_UI_DEFAULT_HEIGHT==Canvas::height);
+#ifdef PULSO_BROWSER_UI
         setGeometryConstraints(840,600,true,false,false);
+#else
+        setGeometryConstraints(560,520,false,false,false);
+#endif
     }
 };
 UI* createUI() { return new Editor; }
