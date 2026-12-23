@@ -79,8 +79,11 @@ def demo():
 if args.demo:
     demo()
 for rate in (44100,48000,96000):
+    # The default 3D mic adds propagation time. Measure MIDI timing relative
+    # to the same hit at frame zero so the acoustic delay cancels.
+    immediate = render([hit(36,t=0)],rate=rate,size=113)
     a = render([hit(36)],rate=rate,size=113)
-    assert np.flatnonzero(a[0])[0] == rate//100
+    assert np.flatnonzero(a[0])[0] - np.flatnonzero(immediate[0])[0] == rate//100
     assert abs(dominant(a,rate)-125) <= 1
     assert np.array_equal(a,render([hit(36)],rate=rate,size=1024))
     assert abs(dominant(render([hit(44)],rate=rate),rate)-223) <= 1

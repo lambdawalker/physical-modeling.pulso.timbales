@@ -22,10 +22,10 @@ struct Partial {
 constexpr Partial head[] = {
     {0,2.405,1,1.00,1},     {1,3.832,1.546,.29,.57}, {1,3.832,1.561,.13,.48},
     {2,5.136,2.064,.74,.76},{0,5.520,2.216,.49,.58}, {3,6.380,2.56,.51,.65},
-    {1,7.016,2.81,.51,.53}, {4,7.588,3.04,.48,.58},  {2,8.417,3.38,.44,.43},
-    {0,8.654,3.51,.32,.36}, {3,9.761,3.94,.33,.42},  {1,10.17,4.11,.36,.32},
-    {2,11.62,4.72,.33,.28}, {0,11.79,4.84,.23,.25},  {4,14.37,5.92,.26,.23},
-    {1,16.47,6.89,.24,.21}, {3,19.41,8.22,.22,.17},  {0,21.21,9.19,.16,.14}
+    {1,7.016,2.81,.51,.53}, {4,7.588,3.04,.48,.58},  {2,8.417,3.38,.44,.50},
+    {0,8.654,3.51,.32,.50}, {3,9.761,3.94,.33,.48},  {1,10.17,4.11,.36,.48},
+    {2,11.62,4.72,.33,.45}, {0,11.79,4.84,.23,.45},  {4,14.37,5.92,.26,.41},
+    {1,16.47,6.89,.24,.38}, {3,19.41,8.22,.22,.33},  {0,21.21,9.19,.16,.30}
 };
 constexpr auto shapes = [] {
     std::array<std::array<float,65>, std::size(head)> table{};
@@ -57,11 +57,42 @@ constexpr Steel metal[] = {
 };
 constexpr int heads = std::size(head), modes = heads + std::size(metal);
 
+// Fit the soft end of the open-stroke velocity curve while preserving
+// zero impulse at rest. Scale rebounds by the same gain as the first hit.
+constexpr double headGain(double velocity) {
+    const double soft=1-velocity, fourth=soft*soft*soft*soft;
+    return 1+.8*velocity*soft+.12*fourth*fourth/(.01+velocity);
+}
+
 struct Contact {
     double drive[modes]{};
     double phase=0, step=0, norm=0;
     int left=0;
     pm::dsp::ContactBand noise;
+    // Three short stick/head resonances share the contact pulse. They
+    // decay inside the noise window and restart when this slot is reused.
+    pm::dsp::Resonator flex, shoulder, tip;
+    void stick(double rate, const Impact& hit, double strength, double hard, double pitch) {
+        if (!strength) {
+            flex=shoulder=tip={};
+            return;
+        }
+        const double hz=620*std::sqrt(45./hit.mass)*(hit.diameter/14.)*1.12/(1+.006*hit.flex);
+        auto mode=[&](double frequency,double seconds,double drive) {
+            const double loss=std::exp(-1/(rate*seconds));
+            const double angle=2*pi*std::min(.48,frequency/rate);
+            const double band=std::clamp((.48-frequency/rate)*14,0.,1.);
+            return pm::dsp::Resonator{0,0,loss*std::cos(angle),loss*std::sin(angle),strength*drive*band};
+        };
+        const double load=std::min(1.,pitch/225.);
+        flex=mode(hz,.0038,.31+.54*load);
+        shoulder=mode(2.05*hz,.0034,-.55*hard*load);
+        tip=mode(5.4*hz,.0023,.82*hard);
+    }
+    double sound(double force) {
+        if (!noise.remaining) return 0;
+        return noise.tick()+flex.step(force,1)+shoulder.step(force,1)+tip.step(force,1);
+    }
     void pulse(double length) {
         left = std::clamp(int(std::round(length)),1,128);
         step = pi/left;
@@ -85,6 +116,7 @@ class Drum {
         return i==2 ? std::sin(phi) : std::cos(order*phi+.31*(i%4)*order);
     }
     pm::dsp::BoundedMembraneMode modes[model::modes]{};
+    pm::dsp::BoundedMembraneMode air;
     model::Contact contacts[4]{};
     unsigned next=0, remaining=0;
     Impact impact;
@@ -93,7 +125,7 @@ class Drum {
     double contactTime=.0003;
     double rate=48000, pitch=0, decay=0, bend=0, relax=0, damping=0, smooth=0;
     int side=0, body=-1;
-    double early=0;
+    double early=0, tensionRelax=0, compliance=0, airCoupling=0;
 
 
 public:
@@ -107,6 +139,7 @@ public:
     }
     void separate(){
         for(auto& m:modes)m.x=m.y=0;
+        air.x=air.y=0;
         for(auto& c:contacts)c.left=c.noise.remaining=0;
         early=bend=0;sequence={};eventIndex=eventAge=0;
     }
@@ -129,6 +162,8 @@ public:
         *this = Drum{};
         rate = sr;
         relax = std::exp(-65/rate);
+        tensionRelax = std::exp(-36/rate);
+        airCoupling = 1-std::exp(-60/rate);
         smooth = 1-std::exp(-820/rate);
         side=part;
     }
@@ -148,6 +183,11 @@ public:
         }
         body=pair;
         pitch=hz; decay=seconds;
+        // A slack head stretches further under the same impulse. Estimate
+        // relative tension from wave speed (fundamental times diameter).
+        const double speed=hz*shell.diameter[side]/(125*15);
+        compliance=std::min(.16,.12/(speed*speed));
+        air.tune(hz,seconds,rate,72);
         for (int i=0; i<model::heads; ++i) {
             auto m = model::head[i];
             double ratio=m.ratio;
@@ -198,11 +238,17 @@ public:
             }
         }
         const double v=std::clamp(event.normalSpeed*.5,0.,1.);
-        const double impulse=v*(.36+.64*v)*std::sqrt(impact.mass/45.);
+        const bool onHead=point.face==contact::head;
+        // Membrane displacement follows stick momentum even on quiet taps.
+        // The stiff wall and hoop keep their more accent-sensitive response.
+        const double impulse=v*(onHead ? headGain(impact.velocity) : .36+.64*v)*std::sqrt(impact.mass/45.);
+        const double transfer=onHead ? skin*(.55+.9*r)*hard*(.40+.10*v) : 0;
         const double slide=std::tanh(event.tangentSpeed/(event.normalSpeed+.05));
         auto& c=contacts[next++ % std::size(contacts)];
         c.pulse(rate*contactTime);
-        c.noise.start(rate,impulse*(.035+.12*(wall+hoop)+.12*impact.friction*(slide+tangent)),hard,r);
+        c.stick(rate,impact,onHead ? skin*impulse*(.54+.42*v) : 0,hard,pitch);
+        const double texture=.035+.12*(wall+hoop)+.12*impact.friction*(slide+tangent)+.20*transfer;
+        c.noise.start(rate,impulse*texture,hard,r);
         for(int i=0;i<model::modes;++i){
             const double band=std::clamp((.48-modes[i].hz/rate)*14,0.,1.);
             double weight;
@@ -214,6 +260,7 @@ public:
                     if(body==Large)weight*=side?.61:.42;
                     if(body==Compact&&(i==3||i==8))weight*=1.45;
                     if(body==Mini&&side&&i==3)weight*=1.55;
+                    if(onHead)weight*=1+std::min(2.6,.48*(head[i].ratio-1));
                 }
                 // Bearing edge transfer from the struck wall follows its
                 // displacement rather than selecting a named shell technique.
@@ -222,15 +269,20 @@ public:
                 auto m=metal[i-heads];
                 weight=wall*m.side+hoop*m.hoop;
                 if(point.face==contact::rim||point.face==contact::shell)weight*=contact::wallMode(point,i-heads);
-                else weight*=.84+.16*std::cos((i-heads+2)*phi);
+                else {
+                    // The head also drives the bearing edge. Couple it to
+                    // the existing steel modes without a second impact.
+                    weight+=transfer*(m.hoop+.35*m.side)*std::clamp(m.hz/1800.,1.25,2.8);
+                    weight*=.84+.16*std::cos((i-heads+2)*phi);
+                }
                 weight*=1+wall*(std::clamp(modes[i].hz/3700.,.09,1.9)-1);
             }
             // Friction excites the signed local tangential direction.
             weight*=1+impact.friction*(slide+tangent)*.25*std::sin((i+1)*impact.direction*pi/180.);
             c.drive[i]=impulse*weight*band;
         }
-        early=std::min(.65,early+.49*impulse*skin);
-        bend=std::min(.065,bend+.045*impulse*skin);
+        early=std::min(.65,early+.13*impulse*skin);
+        bend=std::min(.16,bend+compliance*impulse*skin);
         remaining=unsigned(rate*3.5);
         return r;
     }
@@ -257,27 +309,33 @@ public:
         ++eventAge;
         if (!remaining) return 0;
         --remaining;
-        double noise=0;
+        double attack=0;
         for (auto& c : contacts) {
-            noise += c.noise.tick();
-            if (!c.left) continue;
-            double f = c.force();
-            for (int i=0; i<model::modes; ++i) modes[i].y -= f*c.drive[i];
+            const double f=c.left ? c.force() : 0;
+            attack+=c.sound(f);
+            if (f) for (int i=0; i<model::modes; ++i) modes[i].y -= f*c.drive[i];
         }
         damping += smooth*(5*pressure-damping);
-        bend *= relax;
+        bend *= tensionRelax;
         early *= relax;
         double skin=0, metal=0;
         for(int j=0;j<model::modes;++j){
             auto& m=modes[j];responseModel.rotate(m.x,m.y,j,-m.s);
         }
-        for (int i=0; i<model::heads; ++i) skin += modes[i].tick(
-            (rest.face?damping*loss[i]:damping)+early,bend);
+        auto headLoss=[&](int i){return (rest.face?damping*loss[i]:damping)+early;};
+        for (int i=0; i<model::heads; ++i) skin+=modes[i].tick(headLoss(i),bend);
+        // Let the air column build over the first few cycles. Track both
+        // quadratures so a new stroke never gates a ringing fundamental.
+        responseModel.rotate(air.x,air.y,0,-air.s);
+        air.tick(headLoss(0),bend);
+        air.x+=airCoupling*(modes[0].x-air.x);
+        air.y+=airCoupling*(modes[0].y-air.y);
         // One-way transfer through the bearing edge, with no feedback loop.
         modes[model::heads].y -= 23/rate*skin;
         for (int i=model::heads; i<model::modes; ++i)
             metal += modes[i].tick(.18*damping,0);
         if ((remaining&255)==0) {
+            if (std::abs(air.x)+std::abs(air.y)<1e-14) air.x=air.y=0;
             for (auto& m : modes)
                 if (std::abs(m.x)+std::abs(m.y)<1e-14) m.x=m.y=0;
             if (bend<1e-12) bend=0;
@@ -285,10 +343,11 @@ public:
         }
         if (!remaining) {
             for (auto& m : modes) m.x=m.y=0;
+            air.x=air.y=0;
             early=bend=damping=0;
         }
-        radiation={noise,skin-.4*modes[0].x,shell*metal,.4*modes[0].x};
-        return skin+shell*metal+noise;
+        radiation={attack,skin-.4*modes[0].x,shell*metal,.4*air.x};
+        return radiation.sum();
     }
 };
 } // namespace chispa

@@ -43,6 +43,48 @@ double difference(const Audio& a,const Audio& b) {
     }
     return std::sqrt(2*num/den);
 }
+// Fraction of the first 25 ms in the 1–6 kHz stick band. The 48 kHz
+// bounce has 40 Hz bins, so the band edges fall on the DFT grid.
+double attackBand(const Audio& a) {
+    constexpr int samples=1200;
+    double energy=0;
+    for(int bin=25;bin<150;++bin) {
+        double x=0,y=0;
+        for(int i=0;i<samples;++i) {
+            double angle=2*model::pi*bin*i/samples;
+            x+=a[i]*std::cos(angle);
+            y+=a[i]*std::sin(angle);
+        }
+        energy+=x*x+y*y;
+    }
+    return 2*energy/(samples*power(a,0,samples));
+}
+void openStrokes() {
+    auto fixed=defaults;
+    fixed[Scatter]=0;
+    for(uint8_t note:{36,44}) {
+        const auto soft=bounce({hit(0,note,29)},fixed);
+        const auto accent=bounce({hit(0,note,113)},fixed);
+        const double range=10*std::log10(power(accent,0,1200)/power(soft,0,1200));
+        assert(range>8 && range<14);
+        const double bright=attackBand(accent);
+        assert(bright>.08 && bright<.4 && bright>1.5*attackBand(soft));
+        const auto tap=bounce({hit(0,note,1)},fixed);
+        const double quiet=power(tap,0,1200)/power(accent,0,1200);
+        assert(quiet>.0005 && quiet<.02);
+    }
+    Drum drum;
+    drum.prepare(48000,0);
+    drum.tune(125,.71,Large);
+    drum.strike(Impact{});
+    for(int i=0;i<200;++i)drum.tick(0,1);
+    assert(drum.radiation.contact!=0 && drum.radiation.port!=0);
+    drum.choke();
+    drum.tick(0,1);
+    assert(drum.radiation.contact==0 && drum.radiation.port!=0);
+    drum.separate();
+    assert(drum.tick(0,1)==0 && drum.radiation.port==0);
+}
 void sound() {
     Score score={hit(317,36),hit(755,44),hit(2501,40),hit(2523,47),hit(8000,36),cc(11397,1),cc(12176,1,0)};
     for (unsigned rate:{44100,48000,96000}) {
@@ -252,6 +294,6 @@ static void executionKeys(){
 }
 int main() {
     executionKeys();
-    sound(); editor(); performance();
+    sound(); openStrokes(); editor(); performance();
 }
 

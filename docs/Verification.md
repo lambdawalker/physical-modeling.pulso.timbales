@@ -1,4 +1,31 @@
-# Chispa 1.0.0 · verification
+# Chispa verification
+
+## Open stroke comparison
+
+The [head response](Model.md#open-head-response) was measured against three sets of isolated timbales from the Pulso recordings service. The verified open strokes are MIDI 48 and 60 in the recordings and 36 and 44 in Chispa. The comparison covers ten velocities from 1 to 127 in steps of 14. Takes 1 and 2 provided 120 examples for fitting. Take 3 provided 60 comparisons, including the check of the final air response. In 46 of those 60 comparisons the first 100 ms correlated above 0.99 with an earlier take at the same velocity after onset alignment. This measures agreement with one library. The takes provide limited evidence about new players and recording conditions.
+
+The table gives mean absolute errors across 30 comparisons per drum. Lower is closer. Both Linux VST3s used the initial Large pair, default mic and playing settings, a fresh reset for each hit and 256-frame blocks at 48 kHz in Pedalboard 0.9.26. The baseline is [19b1507](https://github.com/lambdawalker/physical-modeling.pulso.timbales/commit/19b1507feb0ab6718a82a102f5f36d48d973fb8c).
+
+| Drum and build | Velocity response, dB | Attack band, dB | Tail level, dB | Pitch bend, percentage points |
+|---|---:|---:|---:|---:|
+| Hembra, baseline | 7.36 | 19.23 | 3.97 | 7.88 |
+| Hembra, revised | 2.13 | 1.40 | 3.20 | 4.14 |
+| Macho, baseline | 7.94 | 12.67 | 3.59 | 1.18 |
+| Macho, revised | 3.10 | 1.13 | 3.19 | 1.11 |
+
+The [comparison script](../Source/tests/measure_open.py) averages the stereo channels and aligns each hit at 1% of its peak after note-on. It measures the first 25 ms relative to velocity 127 for each drum and set. The attack band is the share of spectral power from 1 to 6 kHz in that window. The tail level compares the RMS at 200–225 ms with the attack. Pitch bend measures the percentage rise of the fundamental at 0–26 ms relative to 140–240 ms using Hann windows and a 1 Hz spectral grid. The estimator searches 90–159 Hz for the hembra and 170–259 Hz for the macho so a strong overtone cannot take the place of the fundamental.
+
+The hembra still bends less than the second set on loud hits. In the macho comparison, the second set's pitch bend error increased from 0.54 to 0.99 percentage points. The second and third sets also have a flatter velocity response than Chispa. The reference mic processing and room contribution are unknown. These figures describe open strokes only.
+
+To repeat the comparison, keep the private 48 kHz stereo 24-bit PCM files outside the checkout. Use filenames such as `s1-48-113-3.wav` for set 1, note 48, velocity 113, take 3 with note-on at 100 ms.
+
+```sh
+uv run Source/tests/measure_open.py bin/Chispa.vst3 /path/to/local/export --take 3
+```
+
+The native engine, execution, bus and portable editor tests passed on Linux. The stereo and Multi bus checks reported zero sample error. The hosted test checks the MIDI offset relative to a frame-zero hit so the default microphone's propagation time cancels. At 48 kHz both builds had a 33-sample delay. Timing, tuning and block comparisons passed at 44.1, 48 and 96 kHz. Pressure, stop, automation and state recall passed at 48 kHz. Pedalboard still logged DPF activation and shutdown warnings. The [demo](../Demos/Cascara.wav) was rendered again from the same score and peaked at 0.330.
+
+## Original 1.0.0 baseline
 
 The original Linux x86-64 baseline used GCC 15, DPF 4238e1c and pugl 5e2621d. The tests used a virtual display, dummy audio device and offline bounces. These checks do not cover an acoustic listening session, physical MIDI controllers or a commercial DAW.
 

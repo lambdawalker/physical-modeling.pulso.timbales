@@ -6,6 +6,17 @@ Each strike produces a finite normalized half-sine pulse, a short seeded noise b
 
 Repeated strikes add energy to the same resonators. Four contact slots per drum rotate, replacing only the oldest contact if all are busy. A muted stroke damps the head until another head stroke. Choke cancels contact and raises loss. It leaves the room and other drum audible. Tails retire after 3.5 seconds without a new impact. The room can continue for four seconds after its last input. No block lookahead, file access or allocation is required in render.
 
+## Open head response
+
+The [open-stroke measurements](Verification.md#open-stroke-comparison) informed four parts of the model. The fit uses the same physical inputs for factory strokes and custom executions. It changes the sound of existing sessions while preserving the stored controls, MIDI notes and tunings.
+
+- Quiet head contacts have more weight. The first impact sets a smooth velocity gain that also scales the stick's rebounds. The rim and shell keep their own force response.
+- A head impact excites three short stick resonances and transfers energy to the existing steel modes through the bearing edge. Stick mass, diameter and flex shift the contact frequencies. Hardness and strike radius affect brightness. The upper membrane modes also ring longer.
+- The initial rise in tension depends on the incoming impulse and the estimated head tension. Lower, looser heads bend more. The pitch settles with a 28 ms time constant.
+- The air column follows the fundamental with a 17 ms time constant. Both components of its vibration follow the head through tuning and damping changes. Repeated hits add to the sound already in motion.
+
+The recordings were used only for measurement. Every contact and resonance is synthesized in the audio engine.
+
 ## Shared body and contact controls
 
 With **Sympathetic** active, a hit can excite the opposite drum. In [Chispa Multi](../README.md#chispa-multi-routing), choose By instrument and listen on pair 2 while hitting the hembra. Turn off the room and compare with Sympathetic disabled. Turn **Persistence** off separately to hear a new strike reset the struck resonators. Use the **Bodies** pad for a live damper on one drum.
