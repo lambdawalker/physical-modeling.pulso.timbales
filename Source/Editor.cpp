@@ -17,31 +17,18 @@
 
 START_NAMESPACE_DISTRHO
 using namespace chispa;
+#include "Workspace.inc"
 class Editor final : public UI {
     Panel panel;
     Clock::time_point next{};
     int editing=-1;
     Canvas view() const { return {int(getWidth()),int(getHeight())}; }
-    pm::ui::NativeWorkspace native{{650,66,470,444},{16,84,628,42},{16,128,628,382},638,42,false};
+    pm::ui::NativeWorkspace native=makeWorkspace();
 #ifdef CHISPA_PORTABLE_UI
     pm::ui::NativeSoftwareBrush nativeOutput;
 #endif
-    void syncNative(){
-#ifdef PULSO_BROWSER_UI
-        if(pm::ui::browser::sceneOnly){native.setView(view(),false);return;}
-#endif
-        native.setView(view(),panel.stripVisible()&&!panel.studioPanel.open&&!panel.surfaceMode);
-    }
-    void refreshNative(){
-        native.catalog.clear();
-        for(int i:physicalControls){
-            auto k=displaySpec(i);const int v=i<mapStart?depthId(i):-1;
-            const char* group=i<4?"Hembra Body Mix":i<8?"Macho Body Mix":i>=execution::materialStart?"Stick Material":"Body Mix";
-            pm::ui::NativeControl c{i,v,i<Body?controller(panel.routes,i):-1,v>=0?panel.depthCC(v):-1,k.name,group,{},panel.get(i),k.lo,k.hi,k.initial,v>=0?panel.get(v):0,units(i)};
-            c.assignable=i<Body;native.add(std::move(c));
-        }
-        native.filter();
-    }
+    void syncNative(){configureWorkspace(native,panel,view());}
+    void refreshNative(){populateWorkspace(native,panel);}
     void finish() {
         if (editing>=0) editParameter(editing,false);
         editing=-1;
