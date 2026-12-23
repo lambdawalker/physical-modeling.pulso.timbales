@@ -221,7 +221,7 @@ class Draw {
     } g{*this};
 
     void stage() {
-        g.fill({16,74,628,436},well);
+        g.fill({16,74,628,436},well,0);
         for(int i=-13;i<=13;++i)for(int j=-5;j<=5;++j)
             disc(stageX+21*i,stageY+21*j,1,edge,.6);
         const auto& pose=panel.pose;
