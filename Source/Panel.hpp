@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cctype>
 #include <pm/ui/piano.hpp>
+#include <pm/ui/surface_pad.hpp>
 #include <pm/ui/strike_pad.hpp>
 #include <pm/ui/storage.hpp>
 
@@ -89,7 +90,7 @@ class Panel:public pm::ui::PairPiano {
                 }
                 return pulso::art::detail::ContactPoint{int(p.face),p.x/127.f,p.y/127.f};
             };
-            pose.preview[d]=decode(!keyEditor.open()&&surfaceMode&&d==selected?t.aim.point:xy::Location{});
+            pose.preview[d]=decode(!keyEditor.open()&&(surfaceMode||nativeWorkspace)&&d==selected?t.aim.point:xy::Location{});
             if(keyEditor.open()&&keyEditor.sceneEdit){keyEditor.ensure(book());auto& draft=keyEditor.draft;if(draft.part==d)pose.preview[d]=decode({xy::Area(1+int(draft.recipe[execution::Face])),uint8_t(draft.recipe[execution::X]),uint8_t(draft.recipe[execution::Y])});}
             pose.rest[d]=decode(t.rest);
             pose.strike[d]=decode(pose.hits[d].age<.42f?t.last:xy::Location{});
@@ -115,6 +116,28 @@ public:
     xy::Touch pending{};
     struct Workshop {double spreadX=0,spreadY=0,rotation=0;int shape=0;};
     Workshop workshop[maxSlots];
+    pm::ui::SurfacePad dockPad{{22,644,248,134}};
+    pm::ui::SurfacePad::State dockState()const{
+        const auto& p=targets[selected].aim.point;
+        const auto& q=workshop[selected];
+        const int face=std::clamp(int(p.face)-1,0,2);
+        return {book().surface(selected,face),face,3,double(p.x),double(p.y),q.spreadX,q.spreadY,q.rotation,bool(q.shape)};
+    }
+    void dockEdit(pm::ui::SurfacePad::Event event,double x,double y){
+        using Map=pm::ui::SurfacePad;
+        auto& p=targets[selected].aim.point;
+        auto& q=workshop[selected];
+        if(event==Map::Face){p.face=xy::Area(1+int(x));dockEdit(Map::Position,p.x,p.y);return;}
+        if(event==Map::Position){
+            execution::Recipe r;
+            r.set(execution::Face,int(p.face)-1);r.set(execution::X,x);r.set(execution::Y,y);r.project();
+            p.x=uint8_t(r[execution::X]);p.y=uint8_t(r[execution::Y]);
+        }else if(event==Map::Variation){q.spreadX=x;q.spreadY=y;}
+        else if(event==Map::Rotation)q.rotation=x;
+        else if(event==Map::Shape)q.shape=int(x);
+        else if(event==Map::Audition)strike(selected,stroke[selected]);
+        dirty=true;rebuild();
+    }
     execution::Audition preview()const{
         const auto& t=pending;auto q=book().recipe(t.art,t.part);const auto& area=workshop[t.part];
         q.set(execution::Face,t.aim.point.face-1);q.set(execution::X,t.aim.point.x);q.set(execution::Y,t.aim.point.y);
@@ -295,6 +318,7 @@ public:
         return true;
     }
     bool scroll(int x,int y,double steps,bool ctrl=false,bool shift=false) {
+        if(nativeWorkspace&&!keyEditor.open()&&dockPad.scroll(x,y,steps,dockState(),[&](auto e,double a,double b){dockEdit(e,a,b);}))return true;
         if(keyEditor.scroll(x,y,steps,ctrl,shift,book())){dirty=true;return true;}
         return wheel(x,y,steps);
     }
@@ -352,7 +376,7 @@ public:
     void blur() {
         input.cancel();
         for (bool& k: held) k=false;
-        keyEditor.drag=-1;cancelPiano();padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
+        keyEditor.drag=-1;dockPad.up();cancelPiano();padControl.drag=drag=pressed=-1; rotating=false; dirty=true;
     }
     int surface(int x,int y) const {
         if(!nativeWorkspace)for (int i=0; i<16; ++i) if (pad(i).contains(x,y)) return i;
@@ -360,6 +384,7 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(dockPad.move(x,y,dockState(),[&](auto e,double a,double b){dockEdit(e,a,b);}))return;
         if(keyEditor.move(x,y,book(),write)){if(keyEditor.sceneEdit)rebuild();dirty=true;return;}
         if(drag==-3){
             editPoint(x,y,false,false,write);
@@ -420,6 +445,10 @@ public:
         if(recordButton.contains(x,y)){record();return -1;}
         if(surfaceMode&&editPoint(x,y,true,right,write)){
             if(pointPad.drag>=0)drag=-3;
+            return -1;
+        }
+        if(nativeWorkspace&&pm::ui::Piano::articulation.contains(x,y)){
+            dockPad.down(x,y,right,dockState(),[&](auto e,double a,double b){dockEdit(e,a,b);},pm::ui::shiftDialDrag);
             return -1;
         }
         if(gestureDial().contains(x,y)){
@@ -509,6 +538,7 @@ public:
         return first+n;
     }
     int up(int x,int y) {
+        dockPad.up();
         keyEditor.drag=-1;
         int note=endPiano(x,y);
         if (rotating && pressed>=0 && std::abs(x-initialX)+std::abs(y-initialY)<=4)
@@ -530,4 +560,3 @@ public:
     }
 };
 } // namespace chispa
-

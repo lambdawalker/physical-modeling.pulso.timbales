@@ -221,7 +221,7 @@ class Draw {
     } g{*this};
 
     void stage() {
-        g.frame({16,74,628,436},well,12);
+        g.fill({16,74,628,436},well);
         for(int i=-13;i<=13;++i)for(int j=-5;j<=5;++j)
             disc(stageX+21*i,stageY+21*j,1,edge,.6);
         const auto& pose=panel.pose;
@@ -311,30 +311,35 @@ class Draw {
                 text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
             }
         }
-        int current=panel.padIndex();
-        auto book=panel.book();auto route=book.route(first+current);
-        char profile[25],shortName[15];
-        if(route.assigned())book.name(route,profile);
-        else std::snprintf(profile,sizeof profile,"%s",route.silent()?"Silent":"Unassigned");
-        std::snprintf(shortName,sizeof shortName,"%.14s",profile);
-        if(panel.surfaceMode){
-            panel.padControl.paint(g,panel.targets[panel.selected]);
-            panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected));
-            panel.gesture(g,current%8,strokes,shortName,"Key");
-        }
-        else panel.heading(g,parts[route.assigned()?route.part:panel.selected],shortName,first+current,char(std::toupper(keys[current])),current%8,strokes,"Key");
-        if(!panel.surfaceMode){
-            if(route.assigned()){
-                auto recipe=book.recipe(route.index,route.part);char summary[40];
-                if(recipe[execution::Action])std::snprintf(summary,sizeof summary,"Choke / press");
-                else std::snprintf(summary,sizeof summary,"%s %.0f / %.0f",execution::surfaces[int(recipe[execution::Face])],recipe[execution::X],recipe[execution::Y]);
-                text(110,706,summary,13,muted);
-                std::snprintf(summary,sizeof summary,"Hand %.0f%%",recipe[execution::Grip]);text(110,732,summary,13,muted);
-                if(recipe[execution::Action])std::snprintf(summary,sizeof summary,"Pressure only");
-                else if(recipe[execution::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[execution::Velocity]);
-                else std::snprintf(summary,sizeof summary,"From MIDI");
-                text(110,758,summary,13,muted);
-            }else text(110,732,profile,13,muted);
+        if(panel.nativeWorkspace){
+            g.frame(pm::ui::Piano::articulation,theme::surface,10);
+            panel.dockPad.paint(g,panel.dockState());
+        }else{
+            int current=panel.padIndex();
+            auto book=panel.book();auto route=book.route(first+current);
+            char profile[25],shortName[15];
+            if(route.assigned())book.name(route,profile);
+            else std::snprintf(profile,sizeof profile,"%s",route.silent()?"Silent":"Unassigned");
+            std::snprintf(shortName,sizeof shortName,"%.14s",profile);
+            if(panel.surfaceMode){
+                panel.padControl.paint(g,panel.targets[panel.selected]);
+                panel.pointPad.paint(g,panel.input,panel.pointData(panel.selected));
+                panel.gesture(g,current%8,strokes,shortName,"Key");
+            }
+            else panel.heading(g,parts[route.assigned()?route.part:panel.selected],shortName,first+current,char(std::toupper(keys[current])),current%8,strokes,"Key");
+            if(!panel.surfaceMode){
+                if(route.assigned()){
+                    auto recipe=book.recipe(route.index,route.part);char summary[40];
+                    if(recipe[execution::Action])std::snprintf(summary,sizeof summary,"Choke / press");
+                    else std::snprintf(summary,sizeof summary,"%s %.0f / %.0f",execution::surfaces[int(recipe[execution::Face])],recipe[execution::X],recipe[execution::Y]);
+                    text(110,706,summary,13,muted);
+                    std::snprintf(summary,sizeof summary,"Hand %.0f%%",recipe[execution::Grip]);text(110,732,summary,13,muted);
+                    if(recipe[execution::Action])std::snprintf(summary,sizeof summary,"Pressure only");
+                    else if(recipe[execution::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[execution::Velocity]);
+                    else std::snprintf(summary,sizeof summary,"From MIDI");
+                    text(110,758,summary,13,muted);
+                }else text(110,732,profile,13,muted);
+            }
         }
         panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected,false);
     }
@@ -401,4 +406,3 @@ public:
     }
 };
 } // namespace chispa
-
