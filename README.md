@@ -1,6 +1,6 @@
 # Chispa
 
-[Sound benchmark](benchmark/README.md) · [MIDI and profile mapping](benchmark/cases.json)
+[HTML benchmark](benchmark/index.html) · [Sound measurements](benchmark/README.md) · [MIDI and profile mapping](benchmark/cases.json)
 
 The current development build uses canonical physical execution profiles and shared native/HTML editors. See [Execution ownership and migration](docs/Execution.md) for parameter compatibility, changed sound recall and editing workflows.
 
