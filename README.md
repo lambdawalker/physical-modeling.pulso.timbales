@@ -1,5 +1,7 @@
 # Chispa
 
+[Sound benchmark](benchmark/README.md) · [MIDI and profile mapping](benchmark/cases.json)
+
 The current development build uses canonical physical execution profiles and shared native/HTML editors. See [Execution ownership and migration](docs/Execution.md) for parameter compatibility, changed sound recall and editing workflows.
 
 **[▶ Play Chispa in your browser](https://lambdawalker.github.io/physical-modeling.pulso.timbales/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.timbales/releases/latest)
