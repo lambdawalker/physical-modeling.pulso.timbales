@@ -1,15 +1,16 @@
 # Chispa · reference comparison
 
-Lower distances indicate a closer match. A negative change is an improvement.
-Measured 2026-12-26T23:56:51.078237+00:00 · source `fa55737ddce8` · plug-in SHA-256 `68b3fe673f2a0350bd8f9a9694cfc9acd98fbbf6cf2b11d88798106953a17b82`
+[Explore the nine-axis radar](index.html) · [Reference mapping](cases.json)
+
+Each axis measures a separate gap. The center means a match. The distance below summarizes spectrum, envelope and velocity response only. Stereo measurements are descriptive.
+
+Measured 2026-12-28T18:41:58.343429+00:00 · source `268afa4a54a6` · plug-in SHA-256 `68b3fe673f2a0350bd8f9a9694cfc9acd98fbbf6cf2b11d88798106953a17b82`
 
 | Reference subset | Cases | Baseline | Current | Change | Spectrum | Envelope | Dynamics (dB) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | verified | 6 | 0.2601 | 0.2601 | +0.0000 | 0.3988 | 0.1406 | 1.38 |
 
 ## Strokes
-
-54 private takes at velocities 43, 85 and 113. Sorted by distance, largest first. The baseline records the factory stereo mix and the parameters in the mapping. A provisional stroke is a candidate match. Confirm its gesture before adjusting the sound.
 
 Source and VST report MIDI note numbers. Timing and brightness values show reference → VST at velocity 85. The last columns show median differences between reference takes, averaged across velocities. They give context for the mismatch.
 
@@ -22,10 +23,6 @@ Source and VST report MIDI note numbers. Timing and brightness values show refer
 | timbales-set-3 | 48 | Timbale low open | 36 | Large open | verified | 0.1986 | +0.0000 | 185 → 165 | 115 → 120 | 0.0808 | 0.0724 |
 | timbales-set-3 | 60 | Timbale high open | 44 | Large open | verified | 0.1941 | +0.0000 | 382 → 324 | 50 → 70 | 0.1094 | 0.0759 |
 
-## Earlier build
-
-The [previous run](previous-19b1507.json) at `19b1507` scored 0.27081. The baseline at `fa55737` scored 0.26008 on the same verified cases. Distance fell by 3.96% overall and fell on 5 of 6 cases.
-
 ## Reproduce
 
-Run `Pulso/tools/benchmark/run Chispa` from the workspace parent with uv and C++20 available. See `Pulso/docs/benchmark.md` in the neighboring Pulso checkout · [Mapping](cases.json) · [Baseline](baseline.json) · [Checksums](references.json)
+Run `Pulso/tools/benchmark/run Chispa` from the workspace parent with uv and a C++20 compiler available. [Benchmark guide](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/benchmark.md) · [Mapping](cases.json) · [Baseline](baseline.json) · [Checksums](references.json)
