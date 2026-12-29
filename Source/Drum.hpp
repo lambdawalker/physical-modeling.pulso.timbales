@@ -125,7 +125,7 @@ class Drum {
     double contactTime=.0003;
     double rate=48000, pitch=0, decay=0, bend=0, relax=0, damping=0, smooth=0;
     int side=0, body=-1;
-    double early=0, tensionRelax=0, compliance=0, airCoupling=0;
+    double early=0, tensionRelax=0, compliance=0, airCoupling=0, portShare=.4;
 
 
 public:
@@ -163,7 +163,6 @@ public:
         rate = sr;
         relax = std::exp(-65/rate);
         tensionRelax = std::exp(-36/rate);
-        airCoupling = 1-std::exp(-60/rate);
         smooth = 1-std::exp(-820/rate);
         side=part;
     }
@@ -186,13 +185,18 @@ public:
         // A slack head stretches further under the same impulse. Estimate
         // relative tension from wave speed (fundamental times diameter).
         const double speed=hz*shell.diameter[side]/(125*15);
-        compliance=std::min(.16,.12/(speed*speed));
+        // The wide head stretches further at the same stick speed. The
+        // deeper air column follows the membrane with a finite build-up.
+        const bool large=body==Large;
+        compliance=std::min(.16,(large?(side?.126:.156):.12)/(speed*speed));
+        portShare=large?(side?.29:.30):.40;
+        airCoupling=1-std::exp(-(large?(side?52.:72.):60.)/rate);
         air.tune(hz,seconds,rate,72);
         for (int i=0; i<model::heads; ++i) {
             auto m = model::head[i];
             double ratio=m.ratio;
             if (i==3) {
-                constexpr double secondary[][2]={{2.05,2.03},{1.78,2.50},{1.97,1.98},{1.95,1.92},{1.96,2.01}};
+                constexpr double secondary[][2]={{1.86,2.092},{1.78,2.50},{1.97,1.98},{1.95,1.92},{1.96,2.01}};
                 ratio=secondary[body][side];
             }
             modes[i].tune(hz*ratio,seconds*m.lifetime,rate,65+7*m.ratio);
@@ -246,7 +250,8 @@ public:
         const double slide=std::tanh(event.tangentSpeed/(event.normalSpeed+.05));
         auto& c=contacts[next++ % std::size(contacts)];
         c.pulse(rate*contactTime);
-        c.stick(rate,impact,onHead ? skin*impulse*(.54+.42*v) : 0,hard,pitch);
+        const double transferToStick=body==Large?(side?.76:.65):1.;
+        c.stick(rate,impact,onHead ? skin*impulse*transferToStick*(.54+.42*v) : 0,hard,pitch);
         const double texture=.035+.12*(wall+hoop)+.12*impact.friction*(slide+tangent)+.20*transfer;
         c.noise.start(rate,impulse*texture,hard,r);
         for(int i=0;i<model::modes;++i){
@@ -260,7 +265,7 @@ public:
                     if(body==Large){
                         // The wider hembra loses more of the off-axis impulse
                         // to the rim. The smaller head carries its second ring.
-                        weight*=side?.65:.34;
+                        weight*=side?(i==3?.742:.365):.29;
                     }
                     if(body==Compact&&(i==3||i==8))weight*=1.45;
                     if(body==Mini&&side&&i==3)weight*=1.55;
@@ -350,7 +355,7 @@ public:
             air.x=air.y=0;
             early=bend=damping=0;
         }
-        radiation={attack,skin-.4*modes[0].x,shell*metal,.4*air.x};
+        radiation={attack,skin-portShare*modes[0].x,shell*metal,portShare*air.x};
         return radiation.sum();
     }
 };

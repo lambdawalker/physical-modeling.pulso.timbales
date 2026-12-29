@@ -58,12 +58,12 @@ struct Spec {
     float lo, hi, initial;
 };
 constexpr Spec specs[] = {
-    {"Hembra tuning", "hembra_hz", "Hz", 90, 320, 125},
-    {"Hembra decay", "hembra_decay", "s", .18, 2, .71},
+    {"Hembra tuning", "hembra_hz", "Hz", 90, 320, 124},
+    {"Hembra decay", "hembra_decay", "s", .18, 2, .80},
     {"Hembra level", "hembra_level", "%", 0, 150, 100},
     {"Hembra pan", "hembra_pan", "%", -100, 100, -32},
-    {"Macho tuning", "macho_hz", "Hz", 130, 460, 206},
-    {"Macho decay", "macho_decay", "s", .18, 2, .45},
+    {"Macho tuning", "macho_hz", "Hz", 130, 460, 205},
+    {"Macho decay", "macho_decay", "s", .18, 2, .42},
     {"Macho level", "macho_level", "%", 0, 150, 100},
     {"Macho pan", "macho_pan", "%", -100, 100, 32},
     {"Stick hardness", "hardness", "%", 0, 100, 64},
