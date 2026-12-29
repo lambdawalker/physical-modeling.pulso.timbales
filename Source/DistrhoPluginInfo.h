@@ -31,7 +31,7 @@
 #define DISTRHO_PLUGIN_WANT_TIMEPOS 1
 #define DISTRHO_PLUGIN_WANT_STATE 1
 
-// Exact versions coexist in CLAP hosts; VST3 identities remain unchanged.
+// Exact versions coexist in CLAP hosts; VST3 identity is versioned in the processor.
 #ifndef PULSO_CLAP_VERSION
 #define PULSO_CLAP_VERSION "development"
 #endif

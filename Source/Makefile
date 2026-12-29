@@ -2,6 +2,7 @@ PRODUCT := Chispa
 PRODUCT_MACRO := CHISPA
 # Timbales use the shared software surface and a cached CPU depth buffer.
 PULSO_BGFX := 0
+PULSO_VERSIONED_VST3 := 1
 include vendor/pulso/common/mk/plugin.mk
 ifneq ($(HAVE_DGL),true)
 $(error A graphical DPF build is required for the Chispa editor)
