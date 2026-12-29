@@ -12,8 +12,12 @@ The [open-stroke measurements](Verification.md#open-stroke-comparison) informed 
 
 - Quiet head contacts have more weight. The first impact sets a smooth velocity gain that also scales the stick's rebounds. The rim and shell keep their own force response.
 - A head impact excites three short stick resonances and transfers energy to the existing steel modes through the bearing edge. Stick mass, diameter and flex shift the contact frequencies. Hardness and strike radius affect brightness. The upper membrane modes also ring longer.
-- The initial rise in tension depends on the incoming impulse and the estimated head tension. Lower, looser heads bend more. The pitch settles with a 28 ms time constant.
-- The air column follows the fundamental with a 17 ms time constant. Both components of its vibration follow the head through tuning and damping changes. Repeated hits add to the sound already in motion.
+- The initial rise in tension depends on the incoming impulse and the estimated head tension. Lower, looser heads bend more. On the Large pair, the hembra relaxes over roughly 48 ms and the macho over 35 ms. The upper modes bend less than the lowest mode. The other pairs retain a 28 ms time constant.
+- The air column follows the fundamental over about 11 ms on the Large hembra and 16 ms on the Large macho. The other pairs use 17 ms. Both components of its vibration follow the head through tuning and damping changes. Repeated hits add to the sound already in motion.
+
+On the Large pair, play MIDI 36 and 44 with Room and Scatter at zero to compare the open heads. The factory hembra starts at 118.5 Hz. Its second ring sits near 1.90 times the tuning and the higher modes continue after the attack. The macho stays at 205 Hz with a stronger second ring near 2.06 times the tuning. The modes follow the pitch and decay controls, including values restored from saved sessions.
+
+The three reference sets use different tunings. For a closer pitch match, try 131/199 Hz for set 1, 111/195 Hz for set 2 or 113/219 Hz for set 3 (hembra/macho). These are approximate settled pitches. The [benchmark](../benchmark/index.html) plays one factory pair against all three sets.
 
 The recordings were used only for measurement. Every contact and resonance is synthesized in the audio engine.
 

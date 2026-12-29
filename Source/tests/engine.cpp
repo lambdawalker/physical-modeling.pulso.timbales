@@ -59,6 +59,28 @@ double attackBand(const Audio& a) {
     }
     return 2*energy/(samples*power(a,0,samples));
 }
+// Retuning a used voice must reset the tension relaxation and the pitch
+// excursion of each partial when switching to another shell pair.
+void switchHeads() {
+    for(int side=0;side<2;++side) {
+        for(int target : {Large, Mini, Compact, Standard, Deep}) {
+            Drum reused, fresh;
+            reused.prepare(48000,side);
+            fresh.prepare(48000,side);
+            const double hz=defaults[4*side];
+            const double seconds=defaults[4*side+1];
+            reused.tune(hz,seconds,target==Large?Mini:Large);
+            reused.tune(hz,seconds,target);
+            fresh.tune(hz,seconds,target);
+            reused.strike(Impact{});
+            fresh.strike(Impact{});
+            for(int i=0;i<14400;++i) {
+                double pressure=i<8000?0.:1.;
+                assert(reused.tick(pressure,1)==fresh.tick(pressure,1));
+            }
+        }
+    }
+}
 void openStrokes() {
     auto fixed=defaults;
     fixed[Scatter]=0;
@@ -294,6 +316,6 @@ static void executionKeys(){
 }
 int main() {
     executionKeys();
-    sound(); openStrokes(); editor(); performance();
+    sound(); openStrokes(); switchHeads(); editor(); performance();
 }
 
