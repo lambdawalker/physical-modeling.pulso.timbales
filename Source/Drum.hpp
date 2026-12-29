@@ -192,7 +192,7 @@ public:
             auto m = model::head[i];
             double ratio=m.ratio;
             if (i==3) {
-                constexpr double secondary[][2]={{2.70,2.01},{1.78,2.50},{1.97,1.98},{1.95,1.92},{1.96,2.01}};
+                constexpr double secondary[][2]={{2.05,2.03},{1.78,2.50},{1.97,1.98},{1.95,1.92},{1.96,2.01}};
                 ratio=secondary[body][side];
             }
             modes[i].tune(hz*ratio,seconds*m.lifetime,rate,65+7*m.ratio);
@@ -257,7 +257,11 @@ public:
                 weight=skin*std::lerp(shape[k],shape[k+1],x-k)*angular(i,phi)*
                     (1-(1-hard)*.083*(head[i].ratio-1));
                 if(i>0){
-                    if(body==Large)weight*=side?.61:.42;
+                    if(body==Large){
+                        // The wider hembra loses more of the off-axis impulse
+                        // to the rim. The smaller head carries its second ring.
+                        weight*=side?.65:.34;
+                    }
                     if(body==Compact&&(i==3||i==8))weight*=1.45;
                     if(body==Mini&&side&&i==3)weight*=1.55;
                     if(onHead)weight*=1+std::min(2.6,.48*(head[i].ratio-1));
