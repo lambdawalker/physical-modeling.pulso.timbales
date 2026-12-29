@@ -188,15 +188,15 @@ public:
         // The wide head stretches further at the same stick speed. The
         // deeper air column follows the membrane with a finite build-up.
         const bool large=body==Large;
-        compliance=std::min(.16,(large?(side?.126:.156):.12)/(speed*speed));
-        portShare=large?(side?.29:.30):.40;
-        airCoupling=1-std::exp(-(large?(side?52.:72.):60.)/rate);
+        compliance=std::min(.16,(large?(side?.126:.16):.12)/(speed*speed));
+        portShare=large?(side?.29:.173):.40;
+        airCoupling=1-std::exp(-(large?(side?52.:81.):60.)/rate);
         air.tune(hz,seconds,rate,72);
         for (int i=0; i<model::heads; ++i) {
             auto m = model::head[i];
             double ratio=m.ratio;
             if (i==3) {
-                constexpr double secondary[][2]={{1.86,2.092},{1.78,2.50},{1.97,1.98},{1.95,1.92},{1.96,2.01}};
+                constexpr double secondary[][2]={{1.869,2.092},{1.78,2.50},{1.97,1.98},{1.95,1.92},{1.96,2.01}};
                 ratio=secondary[body][side];
             }
             modes[i].tune(hz*ratio,seconds*m.lifetime,rate,65+7*m.ratio);
@@ -250,7 +250,7 @@ public:
         const double slide=std::tanh(event.tangentSpeed/(event.normalSpeed+.05));
         auto& c=contacts[next++ % std::size(contacts)];
         c.pulse(rate*contactTime);
-        const double transferToStick=body==Large?(side?.76:.65):1.;
+        const double transferToStick=body==Large?(side?.76:.594):1.;
         c.stick(rate,impact,onHead ? skin*impulse*transferToStick*(.54+.42*v) : 0,hard,pitch);
         const double texture=.035+.12*(wall+hoop)+.12*impact.friction*(slide+tangent)+.20*transfer;
         c.noise.start(rate,impulse*texture,hard,r);
@@ -265,7 +265,7 @@ public:
                     if(body==Large){
                         // The wider hembra loses more of the off-axis impulse
                         // to the rim. The smaller head carries its second ring.
-                        weight*=side?(i==3?.742:.365):.29;
+                        weight*=i==3?(side?.742:.262):(side?.365:.331);
                     }
                     if(body==Compact&&(i==3||i==8))weight*=1.45;
                     if(body==Mini&&side&&i==3)weight*=1.55;
@@ -360,4 +360,3 @@ public:
     }
 };
 } // namespace chispa
-
