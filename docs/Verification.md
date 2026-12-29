@@ -1,5 +1,24 @@
 # Chispa verification
 
+## Large pair retune
+
+The [revised open heads](Model.md#open-head-response) were compared with [6e07be4](https://github.com/lambdawalker/physical-modeling.pulso.timbales/commit/6e07be45a5f7f15e806a5dedb99c3b03071b6d3b) using the [Pulso listening previews](https://github.com/lambdawalker/physical-modeling.pulso/tree/c5d233cec55bf538e27dd6a3138103e1bcac729b/tools/pages/listening). These MP3s contain 54 recorded strokes across three sets, two drums, three velocities (43, 85, 113) and three takes. This is an approximate listening comparison. The published benchmark and the earlier WAV measurements below refer to previous builds.
+
+| Mean error over six drum and set combinations | Before | Retuned |
+|---|---:|---:|
+| Overall distance | 0.19845 | 0.17260 |
+| Spectrum | 0.29435 | 0.24962 |
+| Envelope | 0.11698 | 0.11661 |
+| Relative dynamics, dB | 1.240 | 0.837 |
+
+Lower is closer. Four combinations improved. The highest-tuned hembra (set 1) and macho (set 3) are further from the new factory pitches. Use the tunings in the [model notes](Model.md#open-head-response) to follow a specific kit.
+
+Both Linux VST3 builds used the Large defaults and the [Pulso benchmark host and scoring functions](https://github.com/lambdawalker/physical-modeling.pulso/tree/c5d233cec55bf538e27dd6a3138103e1bcac729b/tools/benchmark) at 48 kHz with 256-frame blocks. The reference clips were decoded to stereo, split at gaps longer than 150 ms below 0.1% of peak 1 ms power, and aligned with onset at 100 ms in two-second windows. Each set and drum received equal weight.
+
+The [host test](../Source/tests/host.py) measures attack and settled pitches separately at 44.1, 48 and 96 kHz. It also checks that the steel stays audible without a single narrow resonance dominating the tail. The [engine test](../Source/tests/engine.cpp) checks increasing impulse at all 127 nonzero MIDI velocities and extra relative sustain on light hembra taps.
+
+The [demo](../Demos/Cascara.wav) uses the same [MIDI performance](../Demos/Cascara.mid) as before. The new 48 kHz stereo render peaks at 0.560 with no post-processing.
+
 ## Open stroke comparison
 
 The [head response](Model.md#open-head-response) was measured against three sets of isolated timbales from the Pulso recordings service. The verified open strokes are MIDI 48 and 60 in the recordings and 36 and 44 in Chispa. The comparison covers ten velocities from 1 to 127 in steps of 14. Takes 1 and 2 provided 120 examples for fitting. Take 3 provided 60 comparisons, including the check of the final air response. In 46 of those 60 comparisons the first 100 ms correlated above 0.99 with an earlier take at the same velocity after onset alignment. This measures agreement with one library. The takes provide limited evidence about new players and recording conditions.
@@ -20,10 +39,10 @@ The hembra still bends less than the second set on loud hits. In the macho compa
 To repeat the comparison, keep the private 48 kHz stereo 24-bit PCM files outside the checkout. Use filenames such as `s1-48-113-3.wav` for set 1, note 48, velocity 113, take 3 with note-on at 100 ms.
 
 ```sh
-uv run Source/tests/measure_open.py bin/Chispa.vst3 /path/to/local/export --take 3
+uv run Source/tests/measure_open.py "bin/Chispa-$(cat VERSION).vst3" /path/to/local/export --take 3
 ```
 
-The native engine, execution, bus and portable editor tests passed on Linux. The stereo and Multi bus checks reported zero sample error. The hosted test checks the MIDI offset relative to a frame-zero hit so the default microphone's propagation time cancels. At 48 kHz both builds had a 33-sample delay. Timing, tuning and block comparisons passed at 44.1, 48 and 96 kHz. Pressure, stop, automation and state recall passed at 48 kHz. Pedalboard still logged DPF activation and shutdown warnings. The [demo](../Demos/Cascara.wav) was rendered again from the same score and peaked at 0.330.
+The native engine, execution, bus and portable editor tests passed on Linux. The stereo and Multi bus checks reported zero sample error. The hosted test checks the MIDI offset relative to a frame-zero hit so the default microphone's propagation time cancels. At 48 kHz both builds had a 33-sample delay. Timing, tuning and block comparisons passed at 44.1, 48 and 96 kHz. Pressure, stop, automation and state recall passed at 48 kHz. Pedalboard still logged DPF activation and shutdown warnings. The [earlier demo](https://github.com/lambdawalker/physical-modeling.pulso.timbales/blob/6e07be45a5f7f15e806a5dedb99c3b03071b6d3b/Demos/Cascara.wav) peaked at 0.330.
 
 ## Original 1.0.0 baseline
 

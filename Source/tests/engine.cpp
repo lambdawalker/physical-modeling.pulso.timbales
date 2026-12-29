@@ -85,6 +85,15 @@ void openStrokes() {
     auto fixed=defaults;
     fixed[Scatter]=0;
     for(uint8_t note:{36,44}) {
+        // Check the impulse before position scatter or contact noise can
+        // obscure a dip at the top of the velocity range.
+        const auto& head=model::largeHeads[note==44];
+        double previous=0;
+        for (int v=1;v<=127;++v) {
+            const double impulse=v*model::headGain(v/127.,&head);
+            assert(impulse>previous);
+            previous=impulse;
+        }
         const auto soft=bounce({hit(0,note,29)},fixed);
         const auto accent=bounce({hit(0,note,113)},fixed);
         const double range=10*std::log10(power(accent,0,1200)/power(soft,0,1200));
@@ -94,10 +103,15 @@ void openStrokes() {
         const auto tap=bounce({hit(0,note,1)},fixed);
         const double quiet=power(tap,0,1200)/power(accent,0,1200);
         assert(quiet>.0005 && quiet<.02);
+        if (note==36) {
+            // A light hembra hit keeps more of its initial energy at 150–250 ms.
+            auto tail=[](const Audio& a){return power(a,7200,12000)/power(a,0,4800);};
+            assert(tail(soft)>1.4*tail(accent));
+        }
     }
     Drum drum;
     drum.prepare(48000,0);
-    drum.tune(125,.71,Large);
+    drum.tune(defaults[LowTune],defaults[LowDecay],Large);
     drum.strike(Impact{});
     for(int i=0;i<200;++i)drum.tick(0,1);
     assert(drum.radiation.contact!=0 && drum.radiation.port!=0);

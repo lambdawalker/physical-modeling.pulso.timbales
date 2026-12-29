@@ -29,8 +29,21 @@ def render(events, seconds=.5, rate=48000, size=256, reset=True):
     return a
 
 
-def dominant(audio, rate=48000):
-    return np.argmax(abs(np.fft.rfft(audio.mean(axis=0), rate)))
+def dominant(audio, rate=48000, start=.17, end=.32):
+    # The pitch knob sets the relaxed head. A whole-hit FFT also measures
+    # the rise in tension immediately after the stick makes contact.
+    segment = audio.mean(axis=0)[round(start*rate):round(end*rate)]
+    return np.argmax(abs(np.fft.rfft(segment*np.hanning(len(segment)), rate)))
+
+
+def check_shell_ring(audio, rate):
+    # 60–160 ms after note-on, the steel should still be audible without
+    # a single whistle dominating the 1.1–6 kHz band (10 Hz per bin).
+    tail = audio.mean(axis=0)[round(.07*rate):round(.17*rate)]
+    power = abs(np.fft.rfft(tail*np.hanning(len(tail))))**2
+    steel = power[110:600]
+    assert steel.sum() > .001*power.sum()
+    assert steel.max() < .16*steel.sum()
 
 
 def demo():
@@ -84,9 +97,16 @@ for rate in (44100,48000,96000):
     immediate = render([hit(36,t=0)],rate=rate,size=113)
     a = render([hit(36)],rate=rate,size=113)
     assert np.flatnonzero(a[0])[0] - np.flatnonzero(immediate[0])[0] == rate//100
-    assert abs(dominant(a,rate)-125) <= 1
+    settled = dominant(a, rate)
+    assert abs(settled-114) <= 1
+    assert 8 <= dominant(a, rate, .01, .05)-settled <= 16
+    check_shell_ring(a, rate)
     assert np.array_equal(a,render([hit(36)],rate=rate,size=1024))
-    assert abs(dominant(render([hit(44)],rate=rate),rate)-223) <= 1
+    high = render([hit(44)], rate=rate)
+    settled = dominant(high, rate)
+    assert abs(settled-200) <= 1
+    assert abs(dominant(high, rate, .01, .05)-settled) <= 4
+    check_shell_ring(high, rate)
     print("Timing, tuning and block comparison passed at",rate)
 normal = render([hit(36)])
 pressure = mido.Message("control_change",control=1,value=127,time=.08)
